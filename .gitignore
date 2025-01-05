@@ -1,0 +1,16 @@
+.cache
+.coverage*
+.dmypy.json
+.env
+.ipynb_checkpoints
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.venv
+/data
+__pycache__/
+logs
+tags
+
+!/data/quality/legende.csv
+!/data/stations.csv

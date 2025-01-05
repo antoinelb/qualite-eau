@@ -1,0 +1,35 @@
+[project]
+name = "qualite-eau"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Antoine Lefebvre-Brossard", email = "antoinelb@protonmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "boto3>=1.35.92",
+    "boto3-stubs[essential]>=1.35.92",
+    "fastexcel>=0.12.0",
+    "httpx>=0.28.1",
+    "numpy>=2.2.1",
+    "pandas>=2.2.3",
+    "plotly>=5.24.1",
+    "polars>=1.19.0",
+    "pyproj>=3.7.0",
+    "scikit-learn>=1.6.0",
+    "scipy>=1.15.0",
+    "tqdm>=4.67.1",
+]
+
+[project.scripts]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+  "src",
+]
+
