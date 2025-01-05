@@ -33,3 +33,12 @@ packages = [
   "src",
 ]
 
+[dependency-groups]
+dev = [
+    "black>=24.10.0",
+    "ipykernel>=6.29.5",
+    "isort>=5.13.2",
+    "mypy>=1.14.1",
+    "ruff>=0.8.6",
+]
+
