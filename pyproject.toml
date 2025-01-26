@@ -11,12 +11,15 @@ dependencies = [
     "boto3>=1.35.92",
     "boto3-stubs[essential]>=1.35.92",
     "fastexcel>=0.12.0",
+    "fsspec>=2024.12.0",
+    "geopandas>=1.0.1",
     "httpx>=0.28.1",
     "numpy>=2.2.1",
     "pandas>=2.2.3",
     "plotly>=5.24.1",
     "polars>=1.19.0",
     "pyproj>=3.7.0",
+    "s3fs>=0.4.2",
     "scikit-learn>=1.6.0",
     "scipy>=1.15.0",
     "tqdm>=4.67.1",
@@ -39,6 +42,7 @@ dev = [
     "ipykernel>=6.29.5",
     "isort>=5.13.2",
     "mypy>=1.14.1",
+    "nbformat>=5.10.4",
     "ruff>=0.8.6",
 ]
 
