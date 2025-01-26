@@ -29,11 +29,13 @@ class Data(TypedDict):
 ############
 
 
-def read_data(*, data_dir: Path | str, max_distance: int = 50) -> Data:
+def read_data(
+    *, data_dir: Path | str, max_distance: int = 50, use_s3: bool = True
+) -> Data:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
 
-    if utils.paths.check_internet_connection():
+    if use_s3 and utils.paths.check_internet_connection():
         try:
             s3 = _get_s3_bucket()
         except FileNotFoundError:

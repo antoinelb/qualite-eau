@@ -5,6 +5,7 @@ from pathlib import Path
 
 import polars as pl
 
+from src.utils.data import NumericType
 from src.utils.print import done_print, load_print, load_progress
 
 warnings.filterwarnings(
@@ -49,7 +50,7 @@ def read_quality_data(
 
     done_print("Read quality data.")
 
-    return _select_columns(data)
+    return data
 
 
 ############
@@ -62,6 +63,8 @@ def _read_data(*, data_dir: Path) -> pl.DataFrame:
     _download_temporal_data_files(stationary_data, data_dir=data_dir)
     temporal_data = _read_temporal_data_files(data_dir=data_dir)
     data = _join_data(stationary_data, temporal_data)
+    data = _select_columns(data)
+    data = _clean_data(data)
     return data
 
 
@@ -235,4 +238,10 @@ def _select_columns(data: pl.DataFrame) -> pl.DataFrame:
         "ss (mg/l)",
         "temp (oc)",
         "turb (utn)",
+    )
+
+
+def _clean_data(data: pl.DataFrame) -> pl.DataFrame:
+    return data.group_by("no_station", "date", "heure").agg(
+        pl.col(NumericType).mean(), pl.col(pl.String).first()
     )
