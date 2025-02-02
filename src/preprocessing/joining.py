@@ -6,6 +6,7 @@ import pyproj
 
 from src.data import Data
 from src.utils.data import NumericType
+from src.utils.print import done_print, load_print
 
 ############
 # external #
@@ -26,9 +27,10 @@ def join_data(
         data_dir = Path(data_dir)
     path = data_dir / "data.ipc"
 
-    if path.exists():
-        return pl.read_ipc(path)
+    load_print("Joining data...")
 
+    if path.exists():
+        data_ = pl.read_ipc(path)
     else:
         data = _filter_dates(data, date_range=date_range)
         data = _select_needed_features(data, needed_features=needed_features)
@@ -58,9 +60,12 @@ def join_data(
             temporal_aggregation=temporal_aggregation,
         )
 
+        data_ = data_.sort("no_station", "date")
+
         data_.write_ipc(path)
 
-        return data_
+    done_print("Joined data.")
+    return data_
 
 
 ############
@@ -185,6 +190,12 @@ def _join_quality_and_flow(
                 for method in temporal_aggregation
             ),
         )
+        .select(
+            "no_station",
+            "date",
+            "superficie_bassin_versant",
+            pl.col(r"^.+_\d+$"),
+        )
     )
     return quality.join(flow, on=["no_station", "date"])
 
@@ -224,6 +235,13 @@ def _join_quality_and_weather(
                 )
                 for method in temporal_aggregation
             ),
+        )
+        .select(
+            "station_id",
+            "date",
+            "lat",
+            "long",
+            pl.col(r"^.+_\d+$"),
         )
     )
 
