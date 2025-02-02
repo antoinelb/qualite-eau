@@ -16,10 +16,10 @@ class Model(base.Model):
         )
 
     def train(self, data: pl.DataFrame) -> Self:
-        inputs = data.drop(*self._exclude, "ss (mg/l)").to_numpy()
+        inputs = self.select_features(data).drop("ss (mg/l)").to_numpy()
         labels = data["ss (mg/l)"].to_numpy()
         self._model.fit(inputs, labels)
-        features = data.drop(*self._exclude, "ss (mg/l)").columns
+        features = self.select_features(data).drop("ss (mg/l)").columns
         self._coefficients = (
             pl.DataFrame(
                 {
@@ -34,10 +34,16 @@ class Model(base.Model):
         )
         return self
 
-    def predict(self, data: pl.DataFrame) -> np.ndarray:
-        return self._model.predict(
-            data.drop(*self._exclude, "ss (mg/l)").to_numpy()
-        )
+    def predict(self, data: pl.DataFrame | np.ndarray) -> np.ndarray:
+        if isinstance(data, pl.DataFrame):
+            data = data.select(
+                [
+                    col
+                    for col in data.columns
+                    if col in self._coefficients["feature"].to_list()
+                ]
+            ).to_numpy()
+        return self._model.predict(data)
 
     @property
     def coefficients(self) -> pl.DataFrame:

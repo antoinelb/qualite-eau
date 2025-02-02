@@ -1,73 +1,53 @@
 import math
-from typing import Literal
 
 import polars as pl
 
-from src.utils.print import done_print, load_print
-
-############
-# external #
-############
+#########
+# types #
+#########
 
 
-def preprocess_data(
-    data: pl.DataFrame,
-    split_by: Literal["station", "time"] = "time",
-    p_test: float = 0.1,
-    seed: int = 0,
-    normalise_by: str | None = None,
-) -> tuple[pl.DataFrame, pl.DataFrame]:
-    load_print("Preprocessing data...")
-    data = _split_data(data, split_by=split_by, p_test=p_test, seed=seed)
-    data = _convert_date(data)
-    data = _normalise_data(data, by=normalise_by)
-    done_print("Preprocessed data.")
+class Preprocess:
+    def __init__(
+        self,
+        data: pl.DataFrame,
+        *,
+        normalise_by: str | None = None,
+        use_current_features: bool = True,
+    ) -> None:
+        self._normalise_params = _get_normalise_params(data, by=normalise_by)
+        self._use_current_features = use_current_features
 
-    return (
-        data.filter(pl.col("dataset") == "train").drop("dataset"),
-        data.filter(pl.col("dataset") == "test").drop("dataset"),
-    )
+    def __call__(self, data: pl.DataFrame) -> pl.DataFrame:
+        data = _convert_date(data)
+        if not self._use_current_features:
+            data = data.select(
+                [
+                    col
+                    for col in data.columns
+                    if "_prec" in col
+                    or col
+                    in (
+                        "ss (mg/l)",
+                        "no_station",
+                        "date",
+                        "jour_cos",
+                        "jour_sin",
+                    )
+                ]
+            )
+        data = _normalise(data, params=self._normalise_params)
+        return data
+
+    def reverse(self, data: pl.DataFrame) -> pl.DataFrame:
+        data = data.drop("jour_cos", "jour_sin", strict=False)
+        data = _reverse_normalise(data, params=self._normalise_params)
+        return data
 
 
 ############
 # internal #
 ############
-
-
-def _split_data(
-    data: pl.DataFrame,
-    *,
-    split_by: Literal["station", "time"],
-    p_test: float,
-    seed: int,
-) -> pl.DataFrame:
-    if split_by == "station":
-        stations = (
-            data.select("no_station")
-            .unique()
-            .sample(fraction=1, shuffle=True, seed=seed)
-        )
-        n_test = math.floor(stations.shape[0] * p_test)
-        stations = stations.with_columns(
-            pl.Series(
-                "dataset",
-                ["train"] * (stations.shape[0] - n_test) + ["test"] * n_test,
-            )
-        )
-        return data.join(stations, on="no_station")
-    elif split_by == "time":
-        data = data.with_columns(pl.col("date").dt.year().alias("year"))
-        years = data.select("year").unique().sort("year")
-        n_test = math.floor(years.shape[0] * p_test)
-        years = years.with_columns(
-            pl.Series(
-                "dataset",
-                ["train"] * (years.shape[0] - n_test) + ["test"] * n_test,
-            )
-        )
-        return data.join(years, on="year").drop("year")
-    else:
-        raise ValueError()
 
 
 def _convert_date(data: pl.DataFrame) -> pl.DataFrame:
@@ -92,9 +72,11 @@ def _convert_date(data: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def _normalise_data(data: pl.DataFrame, *, by: str | None) -> pl.DataFrame:
+def _get_normalise_params(
+    data: pl.DataFrame, *, by: str | None
+) -> pl.DataFrame:
     exclude_cols = ["no_station", "date", "dataset", "jour_cos", "jour_sin"]
-    global_agg = data.filter(pl.col("dataset") == "train").select(
+    global_agg = data.select(
         pl.exclude(exclude_cols)
         .mean()
         .name.map(lambda col: f"{col}_global_mean"),
@@ -102,51 +84,99 @@ def _normalise_data(data: pl.DataFrame, *, by: str | None) -> pl.DataFrame:
         .std(ddof=0)
         .name.map(lambda col: f"{col}_global_std"),
     )
-    if by is None:
-        return (
-            data.with_columns(pl.lit(1).alias("index"))
-            .join(
-                global_agg.with_columns(pl.lit(1).alias("index")), on="index"
-            )
-            .with_columns(
-                [
-                    (pl.col(col) - pl.col(f"{col}_global_mean"))
-                    / pl.col(f"{col}_global_std")
-                    for col in data.drop(exclude_cols).columns
-                ]
-            )
-            .drop("index", *global_agg.columns)
-        )
-    else:
-        agg = data.filter(pl.col("dataset") == "train").select(
+    if by is not None:
+        agg = data.select(
             pl.exclude(exclude_cols)
             .mean()
-            .over("no_station")
+            .over(by)
             .name.map(lambda col: f"{col}_mean"),
             pl.exclude(exclude_cols)
             .std(ddof=0)
-            .over("no_station")
+            .over(by)
             .name.map(lambda col: f"{col}_std"),
         )
-        return (
-            data.join(agg, on="no_station", how="left")
-            .with_columns(pl.lit(1).alias("index"))
-            .join(
-                global_agg.with_columns(pl.lit(1).alias("index"), on="index")
-            )
-            .with_columns(
-                [
-                    (
-                        pl.col(col)
-                        - pl.when(pl.col(f"{col}_mean").is_null())
-                        .then(pl.col(f"{col}_global_mean"))
-                        .otherwise(pl.col(f"{col}_mean"))
-                    )
-                    / pl.when(pl.col(f"{col}_std").is_null())
-                    .then(pl.col(f"{col}_global_std"))
-                    .otherwise(pl.col(f"{col}_std"))
-                    for col in data.drop(exclude_cols).columns
-                ]
-            )
-            .drop("index", *global_agg.columns, *agg.columns)
+        return agg.join(global_agg, how="cross")
+    else:
+        return global_agg
+
+
+def _normalise(data: pl.DataFrame, *, params: pl.DataFrame) -> pl.DataFrame:
+    by = list(
+        {
+            col
+            for col in params.columns
+            if not col.endswith("_mean") and not col.endswith("_std")
+        }
+    )
+    features = list(
+        {
+            col.replace("_global_mean", "")
+            for col in params.columns
+            if col.endswith("global_mean")
+            and col.replace("_global_mean", "") in data.columns
+        }
+    )
+    if by:
+        return data.join(params, on=by, how="left").with_columns(
+            [
+                (
+                    pl.col(col)
+                    - pl.when(pl.col(f"{col}_mean").is_null())
+                    .then(pl.col(f"{col}_global_mean"))
+                    .otherwise(pl.col(f"{col}_mean"))
+                )
+                / pl.when(pl.col(f"{col}_std").is_null())
+                .then(pl.col(f"{col}_global_std"))
+                .otherwise(pl.col(f"{col}_std"))
+                for col in features
+            ]
+        )
+    else:
+        return data.join(params, how="cross").with_columns(
+            [
+                (pl.col(col) - pl.col(f"{col}_global_mean"))
+                / pl.col(f"{col}_global_std")
+                for col in features
+            ]
+        )
+
+
+def _reverse_normalise(
+    data: pl.DataFrame, *, params: pl.DataFrame
+) -> pl.DataFrame:
+    by = list(
+        {
+            col
+            for col in params.columns
+            if not col.endswith("_mean") and not col.endswith("_std")
+        }
+    )
+    features = list(
+        {
+            col.replace("_global_mean", "")
+            for col in params.columns
+            if col.endswith("global_mean")
+            and col.replace("_global_mean", "") in data.columns
+        }
+    )
+    if by:
+        return data.join(params, on=by, how="left").with_columns(
+            [
+                pl.col(col)
+                * pl.when(pl.col(f"{col}_std").is_null())
+                .then(pl.col(f"{col}_global_std"))
+                .otherwise(pl.col(f"{col}_std"))
+                + pl.when(pl.col(f"{col}_mean").is_null())
+                .then(pl.col(f"{col}_global_mean"))
+                .otherwise(pl.col(f"{col}_mean"))
+                for col in features
+            ]
+        )
+    else:
+        return data.join(params, how="cross").with_columns(
+            [
+                pl.col(col) * pl.col(f"{col}_global_std")
+                + pl.col(f"{col}_global_mean")
+                for col in features
+            ]
         )

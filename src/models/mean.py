@@ -16,6 +16,7 @@ class Model(base.Model):
         if "month" in by:
             schema = {**schema, "month": pl.Int64}
         self._means = pl.DataFrame(schema=schema)
+        self._features = []
         self._global_mean = 0.0
 
     def train(self, data: pl.DataFrame) -> Self:
@@ -28,12 +29,15 @@ class Model(base.Model):
             self._means = data.group_by(
                 self._means.drop("ss (mg/l)").columns
             ).agg(pl.col("ss (mg/l)").mean())
+        self._features = data.drop("ss (mg/l)").columns
         return self
 
-    def predict(self, data: pl.DataFrame) -> np.ndarray:
+    def predict(self, data: pl.DataFrame | np.ndarray) -> np.ndarray:
         if self._means.columns == ["ss (mg/l)"]:
             return np.array([self._global_mean] * data.shape[0])
         else:
+            if isinstance(data, np.ndarray):
+                data = pl.DataFrame(data, schema=self._features)
             if "month" in self._means.columns:
                 data = data.with_columns(
                     pl.col("date").dt.month().alias("month")

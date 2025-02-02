@@ -1,5 +1,7 @@
+import math
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import polars as pl
 import pyproj
@@ -66,6 +68,47 @@ def join_data(
 
     done_print("Joined data.")
     return data_
+
+
+def split_data(
+    data: pl.DataFrame,
+    *,
+    split_by: Literal["station", "time"] = "time",
+    p_test: float = 0.1,
+    seed: int = 0,
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    if split_by == "station":
+        stations = (
+            data.select("no_station")
+            .unique()
+            .sample(fraction=1, shuffle=True, seed=seed)
+        )
+        n_test = math.floor(stations.shape[0] * p_test)
+        stations = stations.with_columns(
+            pl.Series(
+                "dataset",
+                ["train"] * (stations.shape[0] - n_test) + ["test"] * n_test,
+            )
+        )
+        data = data.join(stations, on="no_station")
+    elif split_by == "time":
+        data = data.with_columns(pl.col("date").dt.year().alias("year"))
+        years = data.select("year").unique().sort("year")
+        n_test = math.floor(years.shape[0] * p_test)
+        years = years.with_columns(
+            pl.Series(
+                "dataset",
+                ["train"] * (years.shape[0] - n_test) + ["test"] * n_test,
+            )
+        )
+        data = data.join(years, on="year").drop("year")
+    else:
+        raise ValueError()
+
+    return (
+        data.filter(pl.col("dataset") == "train").drop("dataset"),
+        data.filter(pl.col("dataset") == "test").drop("dataset"),
+    )
 
 
 ############

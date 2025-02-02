@@ -8,13 +8,11 @@ class Model:
     def __init__(self) -> None:
         self._exclude = ["no_station", "date"]
 
+    def select_features(self, data: pl.DataFrame) -> pl.DataFrame:
+        return data.drop("no_station", "date", strict=False)
+
     def fit(self, data: pl.DataFrame) -> Self:
         raise NotImplementedError()
 
     def predict(self, data: pl.DataFrame) -> np.ndarray:
         raise NotImplementedError()
-
-    def evaluate(self, data: pl.DataFrame) -> float:
-        labels = data["ss (mg/l)"].to_numpy()
-        predictions = self.predict(data)
-        return float(np.sqrt(np.mean((labels - predictions) ** 2)))

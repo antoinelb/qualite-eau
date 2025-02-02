@@ -11,30 +11,17 @@ class Model(base.Model):
         self._train_data = pl.DataFrame(
             schema={"no_station": pl.String, "date": pl.Date}
         )
+        self._idx = 0
         self._global_mean = 0.0
 
     def train(self, data: pl.DataFrame) -> Self:
-        self._train_data = data.select("no_station", "date", "ss (mg/l)")
         self._global_mean = data["ss (mg/l)"].mean()
+        self._idx = data.drop("ss (mg/l)").columns.index("ss (mg/l)_prec")
         return self
 
-    def predict(self, data: pl.DataFrame) -> np.ndarray:
-        return (
-            pl.concat(
-                [
-                    data.select(
-                        "no_station", "date", "ss (mg/l)"
-                    ).with_columns(pl.lit(True).alias("predict")),
-                    self._train_data.with_columns(
-                        pl.lit(False).alias("predict")
-                    ),
-                ]
-            )
-            .with_row_index()
-            .sort("no_station", "date")
-            .with_columns(pl.col("ss (mg/l)").shift().over("no_station"))
-            .filter(pl.col("predict"))
-            .sort("index")["ss (mg/l)"]
-            .fill_null(self._global_mean)
-            .to_numpy()
-        )
+    def predict(self, data: pl.DataFrame | np.ndarray) -> np.ndarray:
+        if isinstance(data, pl.DataFrame):
+            data = data.drop("ss (mg/l)", strict=False).to_numpy()
+        predictions = data[:, self._idx].astype(np.float64).reshape(-1)
+        predictions[np.isnan(predictions)] = self._global_mean
+        return predictions
