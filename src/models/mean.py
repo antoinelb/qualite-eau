@@ -10,48 +10,56 @@ class Model(base.Model):
     def __init__(
         self, by: list[Literal["station", "month"]] = ["station"]
     ) -> None:
-        schema = {"ss (mg/l)": pl.Float64}
-        if "station" in by:
-            schema = {**schema, "no_station": pl.String}
-        if "month" in by:
-            schema = {**schema, "month": pl.Int64}
-        self._means = pl.DataFrame(schema=schema)
-        self._features = []
-        self._global_mean = 0.0
+        self._means = pl.DataFrame()
+        self._by = by
+        self._global_means = pl.DataFrame()
+        self._features: list[str] = []
 
-    def train(self, data: pl.DataFrame) -> Self:
-        self._global_mean = data["ss (mg/l)"].mean()
-        if self._means.columns != ["ss (mg/l)"]:
-            if "month" in self._means.columns:
-                data = data.with_columns(
-                    pl.col("date").dt.month().alias("month")
-                )
-            self._means = data.group_by(
-                self._means.drop("ss (mg/l)").columns
-            ).agg(pl.col("ss (mg/l)").mean())
-        self._features = data.drop("ss (mg/l)").columns
+    def train(self, inputs: pl.DataFrame, labels: pl.DataFrame) -> Self:
+        self._features = inputs.columns
+        self._global_means = labels.mean().rename(
+            {col: f"{col}_global" for col in labels.columns}
+        )
+        if self._by != []:
+            data = pl.concat(
+                [
+                    inputs.select(
+                        pl.col("no_station").alias("station"),
+                        pl.col("date").dt.month().alias("month"),
+                    ),
+                    labels,
+                ],
+                how="horizontal",
+            )
+            self._means = data.group_by(self._by).agg(
+                pl.exclude("station", "month").mean()
+            )
         return self
 
-    def predict(self, data: pl.DataFrame | np.ndarray) -> np.ndarray:
-        if self._means.columns == ["ss (mg/l)"]:
-            return np.array([self._global_mean] * data.shape[0])
+    def predict(self, inputs: pl.DataFrame | np.ndarray) -> np.ndarray:
+        if self._by == []:
+            return np.repeat(
+                self._global_means.to_numpy(), inputs.shape[0], axis=0
+            )
         else:
-            if isinstance(data, np.ndarray):
-                data = pl.DataFrame(data, schema=self._features)
-            if "month" in self._means.columns:
-                data = data.with_columns(
-                    pl.col("date").dt.month().alias("month")
-                )
+            if isinstance(inputs, np.ndarray):
+                inputs = pl.DataFrame(inputs, schema=self._features)
+            inputs = inputs.select(
+                pl.col("no_station").alias("station"),
+                pl.col("date").dt.month().alias("month"),
+            )
             return (
-                data.with_row_index()
-                .select("index", *self._means.drop("ss (mg/l)").columns)
-                .join(
-                    self._means,
-                    on=self._means.drop("ss (mg/l)").columns,
-                    how="left",
+                inputs.join(self._means, on=self._by)
+                .join(self._global_means, how="cross")
+                .with_columns(
+                    [
+                        pl.when(pl.col(col).is_null())
+                        .then(pl.col(f"{col}_global"))
+                        .otherwise(pl.col(col))
+                        .alias(col)
+                        for col in self._means.drop(self._by).columns
+                    ]
                 )
-                .select("index", "ss (mg/l)")
-                .fill_null(self._global_mean)
-                .sort("index")["ss (mg/l)"]
+                .drop("station", "month", *self._global_means.columns)
                 .to_numpy()
             )

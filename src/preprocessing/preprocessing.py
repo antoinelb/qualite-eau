@@ -11,14 +11,29 @@ class Preprocess:
     def __init__(
         self,
         data: pl.DataFrame,
+        labels: list = [
+            "cf (ufc/100 ml)",
+            "cod (mg/l)",
+            "cond (µs/cm)",
+            "nh3 (mg n/l)",
+            "nox (mg n/l)",
+            "ntot (mg n/l)",
+            "p-t-per (mg/l)",
+            "ph (ph)",
+            "ss (mg/l)",
+            "turb (utn)",
+        ],
         *,
         normalise_by: str | None = None,
-        use_current_features: bool = True,
+        use_current_features: bool = False,
     ) -> None:
+        self._labels = labels
         self._normalise_params = _get_normalise_params(data, by=normalise_by)
         self._use_current_features = use_current_features
 
-    def __call__(self, data: pl.DataFrame) -> pl.DataFrame:
+    def __call__(
+        self, data: pl.DataFrame
+    ) -> tuple[pl.DataFrame, pl.DataFrame]:
         data = _convert_date(data)
         if not self._use_current_features:
             data = data.select(
@@ -28,16 +43,18 @@ class Preprocess:
                     if "_prec" in col
                     or col
                     in (
-                        "ss (mg/l)",
                         "no_station",
                         "date",
                         "jour_cos",
                         "jour_sin",
+                        *self._labels,
                     )
                 ]
             )
         data = _normalise(data, params=self._normalise_params)
-        return data
+        inputs = data.drop(self._labels)
+        labels = data.select(self._labels)
+        return inputs, labels
 
     def reverse(self, data: pl.DataFrame) -> pl.DataFrame:
         data = data.drop("jour_cos", "jour_sin", strict=False)
