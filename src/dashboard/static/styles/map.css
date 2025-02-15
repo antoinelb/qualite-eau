@@ -1,0 +1,21 @@
+#map {
+  padding: 0 1em;
+
+  & .leaflet-control-container,
+  & .leaflet-control-attribution {
+    display: none;
+  }
+
+  & .map__marker {
+    position: absolute;
+    background-color: blue;
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 1000;
+
+    &.map__marker--current {
+      background-color: green;
+      z-index: 1001;
+    }
+  }
+}
