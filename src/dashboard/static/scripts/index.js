@@ -58,6 +58,11 @@ async function update(model, msg, dispatch) {
   }
 }
 
+function dispathCheckEscape(event, dispatch) {
+  dispatch({ type: "HeaderMsg", data: { type: "CheckEscape", data: event } });
+  dispatch({ type: "MapMsg", data: { type: "CheckEscape", data: event } });
+  dispatch({ type: "TimelineMsg", data: { type: "CheckEscape", data: event } });
+}
 /********/
 /* view */
 /********/
@@ -68,6 +73,9 @@ async function initView(dispatch) {
   document.body.appendChild(document.createElement("main"));
   map.initView(dispatch);
   timeline.initView(dispatch);
+  document.body.addEventListener("keydown", (event) =>
+    dispathCheckEscape(event, dispatch),
+  );
 }
 
 async function injectSvgSprite() {

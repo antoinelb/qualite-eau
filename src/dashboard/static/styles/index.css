@@ -234,6 +234,17 @@ select {
   border: 0.1em solid hsla(var(--error), 0.5);
 }
 
+.exit {
+  position: absolute;
+  top: -1em;
+  right: -1em;
+  background: hsl(var(--bg));
+  padding: 0.25em;
+  height: 2em;
+  width: 2em;
+  font-size: 1rem;
+}
+
 main {
   display: grid;
   height: 100%;
