@@ -16,7 +16,6 @@ def read_weather_data(
     quality_data: pl.DataFrame,
     *,
     data_dir: str | Path,
-    s3: tuple[str, dict[str, str]] | None = None,
     needed_features: list[str] = [
         "max_temperature",
         "min_temperature",
@@ -42,30 +41,9 @@ def read_weather_data(
     data_dir = data_dir / "weather"
 
     path = data_dir / f"weather_{hash_}.ipc"
-    s3_path = f"data/weather_{hash_}.ipc"
 
     if path.exists():
         data = pl.read_ipc(path)
-
-    elif s3 is not None:
-        try:
-            load_print("Reading data from s3...")
-            data = pl.read_ipc(s3[0].format(s3_path), storage_options=s3[1])
-        except TypeError:
-            data = _read_data(
-                quality_data,
-                data_dir=data_dir,
-                needed_features=needed_features,
-                max_missing=max_missing,
-                lat_diff=lat_diff,
-                long_diff=long_diff,
-            )
-            load_print("Writing data to s3...")
-            data.write_ipc(s3[0].format(s3_path), storage_options=s3[1])
-        load_print("Writing data...")
-        data.write_ipc(path)
-        data.write_csv(path.parent / f"{path.stem}.csv")
-
     else:
         data = _read_data(
             quality_data,

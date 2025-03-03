@@ -1,5 +1,4 @@
 import urllib.request
-import warnings
 import zipfile
 from pathlib import Path
 
@@ -8,40 +7,22 @@ import polars as pl
 from src.utils.data import NumericType
 from src.utils.print import done_print, load_print, load_progress
 
-warnings.filterwarnings(
-    action="ignore", category=UserWarning, module=".*fsspec.*"
-)
-
 ############
 # external #
 ############
 
 
-def read_quality_data(
-    *, data_dir: Path | str, s3: tuple[str, dict[str, str]] | None = None
-) -> pl.DataFrame:
+def read_quality_data(*, data_dir: Path | str) -> pl.DataFrame:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
 
     data_dir = data_dir / "quality"
 
     path = data_dir / "quality.ipc"
-    s3_path = "data/quality.ipc"
 
     if path.exists():
         data = pl.read_ipc(path)
 
-    elif s3 is not None:
-        try:
-            load_print("Reading data from s3...")
-            data = pl.read_ipc(s3[0].format(s3_path), storage_options=s3[1])
-        except TypeError:
-            data = _read_data(data_dir=data_dir)
-            load_print("Writing data to s3...")
-            data.write_ipc(s3[0].format(s3_path), storage_options=s3[1])
-        load_print("Writing data...")
-        data.write_ipc(path)
-        data.write_csv(path.parent / f"{path.stem}.csv")
     else:
         data = _read_data(data_dir=data_dir)
         load_print("Writing data...")

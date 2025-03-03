@@ -8,10 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "boto3>=1.35.92",
-    "boto3-stubs[essential]>=1.35.92",
     "fastexcel>=0.12.0",
-    "fsspec>=2024.12.0",
     "geopandas>=1.0.1",
     "httpx>=0.28.1",
     "pandas>=2.2.3",
@@ -19,7 +16,6 @@ dependencies = [
     "polars>=1.19.0",
     "pyproj>=3.7.0",
     "python-dotenv>=1.0.1",
-    "s3fs>=0.4.2",
     "scikit-learn>=1.6.0",
     "scipy>=1.15.0",
     "shap>=0.46.0",

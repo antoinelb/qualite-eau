@@ -1,13 +1,9 @@
-import uuid
 from pathlib import Path
 from typing import TypedDict, cast
 
-import boto3
 import plotly.graph_objects as go
 import polars as pl
 import pyproj
-
-from src import utils
 
 from .flow import read_flow_data
 from .quality import read_quality_data
@@ -29,23 +25,13 @@ class Data(TypedDict):
 ############
 
 
-def read_data(
-    *, data_dir: Path | str, max_distance: int = 50, use_s3: bool = True
-) -> Data:
+def read_data(*, data_dir: Path | str, max_distance: int = 50) -> Data:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
 
-    if use_s3 and utils.paths.check_internet_connection():
-        try:
-            s3 = _get_s3_bucket()
-        except FileNotFoundError:
-            s3 = None
-    else:
-        s3 = None
-
-    quality_data = read_quality_data(data_dir=data_dir, s3=s3)
-    flow_data = read_flow_data(quality_data, data_dir=data_dir, s3=s3)
-    weather_data = read_weather_data(quality_data, data_dir=data_dir, s3=s3)
+    quality_data = read_quality_data(data_dir=data_dir)
+    flow_data = read_flow_data(quality_data, data_dir=data_dir)
+    weather_data = read_weather_data(quality_data, data_dir=data_dir)
 
     data = cast(
         Data,
@@ -140,52 +126,6 @@ def plot_stations(data: pl.DataFrame | Data) -> go.Figure:
 ############
 # internal #
 ############
-
-
-def _get_s3_bucket() -> tuple[str, dict[str, str]]:
-    credentials = _get_s3_credentials()
-    session = boto3.Session(
-        aws_access_key_id=credentials["aws_access_key_id"],
-        aws_secret_access_key=credentials["aws_secret_access_key"],
-    )
-    s3 = session.client("s3", endpoint_url="https://s3.valeria.science")
-
-    try:
-        bucket = next(
-            bucket for bucket in s3.list_buckets()["Buckets"] if bucket
-        )
-    except StopIteration:
-        name = f"qualite-eau-{uuid.uuid4()}"
-        bucket = s3.create_bucket(Bucket=name)
-
-    path = f"s3://{bucket['Name']}/{{}}"  # type: ignore
-
-    return path, credentials
-
-
-def _get_s3_credentials() -> dict[str, str]:
-    env_file = utils.paths.root_dir / ".env"
-    if not env_file.exists():
-        raise FileNotFoundError(
-            "Un fichier .env doit exister à la racine du dossier avec les "
-            + "variables AWS_SERVER_PUBLIC_KEY et AWS_SERVER_SECRET_KEY."
-        )
-    with open(env_file) as f:
-        config = {
-            line.split("=")[0].strip(): line.split("=")[1].strip()
-            for line in f
-        }
-    try:
-        return {
-            "aws_access_key_id": config["AWS_SERVER_PUBLIC_KEY"],
-            "aws_secret_access_key": config["AWS_SERVER_SECRET_KEY"],
-            "aws_endpoint_url": "https://s3.valeria.science",
-        }
-    except KeyError:
-        raise FileNotFoundError(
-            "Un fichier .env doit exister à la racine du dossier avec les "
-            + "variables AWS_SERVER_PUBLIC_KEY et AWS_SERVER_SECRET_KEY."
-        )
 
 
 def _select_stations(data: Data, *, max_distance: int) -> Data:
