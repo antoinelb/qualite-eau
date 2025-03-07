@@ -1,4 +1,4 @@
-import { create, range, checkEscape, clear } from "./utils.js";
+import { create, checkEscape, clear } from "./utils.js";
 
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 
@@ -55,6 +55,14 @@ export async function update(model, msg, dispatch) {
         loading: false,
         data: {
           quality: msg.data.quality.map((d) => ({
+            ...d,
+            date: new Date(d.date * 1000),
+          })),
+          flow: msg.data.flow.map((d) => ({
+            ...d,
+            date: new Date(d.date * 1000),
+          })),
+          weather: msg.data.weather.map((d) => ({
             ...d,
             date: new Date(d.date * 1000),
           })),
@@ -157,32 +165,54 @@ export async function view(model, dispatch) {
 
 function timelineView(model, dispatch) {
   const quality = model.data.quality.sort((a, b) => a.date > b.date);
+  const flow = model.data.flow.sort((a, b) => a.date > b.date);
+  const weather = model.data.weather.sort((a, b) => a.date > b.date);
   const svgNode = document.querySelector("#timeline svg");
   const svg = d3.select(svgNode);
   svg.selectAll("*").remove();
 
   const width = parseInt(svgNode.getAttribute("viewBox").split(" ")[2]);
   const height = parseInt(svgNode.getAttribute("viewBox").split(" ")[3]);
-  const margin = { t: 20, r: 20, b: 30, l: 60 };
+  const margin = { t: 20, r: 100, b: 30, l: 100 };
+
+  const dataLeft =
+    model.currentFeatureLeft in flow[0]
+      ? flow
+      : model.currentFeatureLeft in weather[0]
+        ? weather
+        : quality;
+  const dataRight =
+    model.currentFeatureRight === null
+      ? null
+      : model.currentFeatureRight in flow[0]
+        ? flow
+        : model.currentFeatureRight in weather[0]
+          ? weather
+          : quality;
 
   const x = d3
     .scaleUtc()
     .range([margin.l, width - margin.r])
-    .domain(d3.extent(quality, (d) => d.date));
+    .domain(
+      d3.extent(
+        dataRight ? [...dataLeft, ...dataRight] : dataLeft,
+        (d) => d.date,
+      ),
+    );
   const yLeft = d3
     .scaleLinear()
     .range([height - margin.b, margin.t])
     .domain([
-      d3.min(quality, (d) => d[model.currentFeatureLeft]),
-      d3.max(quality, (d) => d[model.currentFeatureLeft]),
+      d3.min(dataLeft, (d) => d[model.currentFeatureLeft]),
+      d3.max(dataLeft, (d) => d[model.currentFeatureLeft]),
     ]);
-  const yRight = model.currentFeatureRight
+  const yRight = dataRight
     ? d3
         .scaleLinear()
         .range([height - margin.b, margin.t])
         .domain([
-          d3.min(quality, (d) => d[model.currentFeatureRight]),
-          d3.max(quality, (d) => d[model.currentFeatureRight]),
+          d3.min(dataRight, (d) => d[model.currentFeatureRight]),
+          d3.max(dataRight, (d) => d[model.currentFeatureRight]),
         ])
     : null;
 
@@ -192,7 +222,7 @@ function timelineView(model, dispatch) {
     .x((d) => x(d.date))
     .y((d) => yLeft(d[model.currentFeatureLeft]));
 
-  const lineRight = model.currentFeatureRight
+  const lineRight = dataRight
     ? d3
         .line()
         .defined((d) => d[model.currentFeatureRight] !== null)
@@ -231,7 +261,7 @@ function timelineView(model, dispatch) {
         }),
     );
 
-  if (model.currentFeatureRight) {
+  if (dataRight) {
     svg
       .append("g")
       .attr("transform", `translate(${width - margin.r}, 0)`)
@@ -280,15 +310,15 @@ function timelineView(model, dispatch) {
     .attr("fill", "none")
     .attr("stroke", "mediumorchid")
     .attr("stroke-width", 1)
-    .attr("d", lineLeft(quality));
+    .attr("d", lineLeft(dataLeft));
 
-  if (model.currentFeatureRight) {
+  if (dataRight) {
     svg
       .append("path")
       .attr("fill", "none")
       .attr("stroke", "steelblue")
       .attr("stroke-width", 1)
-      .attr("d", lineRight(quality));
+      .attr("d", lineRight(dataRight));
   }
 }
 
@@ -313,16 +343,28 @@ function featureSelectionView(model, dispatch) {
     .filter(
       (f) =>
         ![
+          "station_id",
+          "nom_cours_eau",
           "date",
           "heure",
           "lat",
           "long",
-          "no_station",
-          "nom_cours_eau",
         ].includes(f),
     )
     .sort((a, b) => a > b);
   fillFeaturesView(qualityFeatures, qualityDiv, model, dispatch);
+
+  const flowFeatures = Object.keys(model.data.flow[0])
+    .filter(
+      (f) => !["station_id", "flow_id", "date", "bassin_versant"].includes(f),
+    )
+    .sort((a, b) => a > b);
+  fillFeaturesView(flowFeatures, flowDiv, model, dispatch);
+
+  const weatherFeatures = Object.keys(model.data.weather[0])
+    .filter((f) => !["station_id", "date"].includes(f))
+    .sort((a, b) => a > b);
+  fillFeaturesView(weatherFeatures, weatherDiv, model, dispatch);
 }
 
 function fillFeaturesView(features, div, model, dispatch) {

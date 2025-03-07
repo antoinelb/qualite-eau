@@ -1,3 +1,4 @@
+import logging
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -6,6 +7,8 @@ import polars as pl
 
 from src.utils.data import NumericType
 from src.utils.print import done_print, load_print, load_progress
+
+logging.getLogger("fastexcel.types.dtype").setLevel(logging.ERROR)
 
 ############
 # external #
@@ -81,8 +84,6 @@ def _read_stationary_data(*, data_dir: Path) -> pl.DataFrame:
         )
         stations.write_ipc(stations_path)
 
-    done_print("Read stationary data.")
-
     return stations
 
 
@@ -119,8 +120,6 @@ def _download_temporal_data_files(
         if not (data_dir / url.split("/")[-1]).exists():
             urllib.request.urlretrieve(url, data_dir / url.split("/")[-1])
 
-    done_print("Downloaded temporal data.")
-
 
 def _read_temporal_data_files(*, data_dir: Path) -> pl.DataFrame:
     path = data_dir / "temporal_data.ipc"
@@ -140,7 +139,6 @@ def _read_temporal_data_files(*, data_dir: Path) -> pl.DataFrame:
         load_print("Caching temporal data...")
         data.write_ipc(path)
 
-    done_print("Read temporal data.")
     return data
 
 
@@ -149,7 +147,11 @@ def _read_temporal_data(path: Path) -> pl.DataFrame:
     name = " ".join(name_)
     year_start = int(years.split("-")[0])
     year_end = int(years.split("-")[1])
-    data = pl.read_excel(path, sheet_name="Données transposées")
+    data = pl.read_excel(
+        path,
+        sheet_name="Données transposées",
+        read_options={"dtype_coercion": "strict"},
+    )
     data.columns = [col.lower().replace("°", "o") for col in data.columns]
     data = data.with_columns(
         pl.lit(name).alias("zgiesl"),
@@ -197,12 +199,10 @@ def _join_data(
 
 def _select_columns(data: pl.DataFrame) -> pl.DataFrame:
     return data.select(
-        "no_station",
-        "nom_cours_eau",
+        pl.col("no_station").alias("station_id"),
         "lat",
         "long",
         "date",
-        "heure",
         "ca (mg/l)",
         "cf (ufc/100 ml)",
         "chl-aa (µg/l)",
@@ -219,10 +219,12 @@ def _select_columns(data: pl.DataFrame) -> pl.DataFrame:
         "ss (mg/l)",
         "temp (oc)",
         "turb (utn)",
+    ).with_columns(
+        pl.exclude("station_id", "lat", "long", "date").cast(pl.Float64)
     )
 
 
 def _clean_data(data: pl.DataFrame) -> pl.DataFrame:
-    return data.group_by("no_station", "date", "heure").agg(
+    return data.group_by("station_id", "date").agg(
         pl.col(NumericType).mean(), pl.col(pl.String).first()
     )

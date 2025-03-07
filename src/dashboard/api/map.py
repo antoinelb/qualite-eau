@@ -33,7 +33,7 @@ def get_routes(data: Data) -> list[BaseRoute]:
 def _get_data(_: Request, data: Data) -> Response:
     return JSONResponse(
         data["quality"]
-        .select(pl.col("no_station").alias("station"), "lat", "long")
+        .select(pl.col("station_id").alias("station"), "lat", "long")
         .unique()
         .to_dicts()
     )

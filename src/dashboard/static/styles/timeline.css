@@ -1,4 +1,7 @@
 #timeline {
+  grid-row: 2;
+  grid-column: 1;
+
   & svg {
     height: 100%;
     width: 100%;

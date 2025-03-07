@@ -1,5 +1,7 @@
 #map {
   padding: 0 1em;
+  grid-row: 1;
+  grid-column: 1;
 
   & .leaflet-control-container,
   & .leaflet-control-attribution {

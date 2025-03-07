@@ -46,7 +46,9 @@ def _read_data(quality_data: pl.DataFrame, *, data_dir: Path) -> pl.DataFrame:
     segments = _determine_needed_segment_ids(
         quality_data, segments, data_dir=data_dir
     )
-    return _read_segments_data(segments, data_dir=data_dir)
+    return _read_segments_data(segments, data_dir=data_dir).drop(
+        "distance", "lat_troncon", "long_troncon"
+    )
 
 
 def _read_river_segments(data_dir: Path) -> pl.DataFrame:
@@ -58,21 +60,18 @@ def _read_river_segments(data_dir: Path) -> pl.DataFrame:
     if not zip_file.exists():
         load_print("Downloading segments zip file...")
         urllib.request.urlretrieve(url, zip_file)
-        done_print("Downloaded segments zip file.")
 
     shp_path = data_dir / "AtlasHydroclimatique_2022.shp"
     if not shp_path.exists():
         load_print("Extracting segments shp file...")
         with zipfile.ZipFile(zip_file) as f:
             f.extractall(data_dir)
-        done_print("Extracted segments shp file.")
 
     load_print("Reading segments...")
     geom_data = gpd.read_file(shp_path)
     data = pl.from_pandas(geom_data.drop(columns="geometry")).with_columns(
         pl.Series("geometry", geom_data["geometry"].tolist())
     )
-    done_print("Read segments.")
 
     return data
 
@@ -84,15 +83,15 @@ def _determine_needed_segment_ids(
     if path.exists():
         return pl.read_ipc(path)
     else:
-        stations = quality_data.select("no_station", "lat", "long").unique()
+        stations = quality_data.select("station_id", "lat", "long").unique()
         points = [
-            (row["no_station"], shapely.Point(row["long"], row["lat"]))
+            (row["station_id"], shapely.Point(row["long"], row["lat"]))
             for row in stations.iter_rows(named=True)
         ]
         distances = pl.DataFrame(
             [
                 {
-                    "no_station": station,
+                    "station_id": station,
                     "segment": row["TRONCON"],
                     "distance": row["geometry"].distance(point),
                 }
@@ -103,7 +102,7 @@ def _determine_needed_segment_ids(
                 for row in segments.iter_rows(named=True)
             ]
         )
-        distances = distances.group_by("no_station").agg(
+        distances = distances.group_by("station_id").agg(
             pl.all().sort_by("distance").first()
         )
         data = distances.join(
@@ -136,7 +135,9 @@ def _read_segments_data(
             ]
         )
         load_print("Writing segments data...")
-        data = segments.join(segments_data_, on="segment")
+        data = segments.join(segments_data_, on="segment").rename(
+            {"segment": "flow_id"}
+        )
         data.write_ipc(path)
         return data
 

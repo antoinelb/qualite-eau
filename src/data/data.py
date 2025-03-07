@@ -25,7 +25,7 @@ class Data(TypedDict):
 ############
 
 
-def read_data(*, data_dir: Path | str, max_distance: int = 50) -> Data:
+def read_data(*, data_dir: Path | str) -> Data:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
 
@@ -41,7 +41,7 @@ def read_data(*, data_dir: Path | str, max_distance: int = 50) -> Data:
             "weather": weather_data,
         },
     )
-    data = _select_stations(data, max_distance=max_distance)
+    # data = _select_stations(data, max_distance=max_distance)
 
     return data
 

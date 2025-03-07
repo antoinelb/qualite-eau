@@ -25,6 +25,7 @@ def read_weather_data(
     max_missing: float = 0.2,
     lat_diff: float = 1,
     long_diff: float = 2,
+    max_distance: int = 50,
 ) -> pl.DataFrame:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
@@ -35,10 +36,12 @@ def read_weather_data(
             "max_missing": max_missing,
             "lat_diff": lat_diff,
             "long_diff": long_diff,
+            "max_distance": max_distance,
         }
     )
 
     data_dir = data_dir / "weather"
+    data_dir.mkdir(exist_ok=True)
 
     path = data_dir / f"weather_{hash_}.ipc"
 
@@ -52,6 +55,7 @@ def read_weather_data(
             max_missing=max_missing,
             lat_diff=lat_diff,
             long_diff=long_diff,
+            max_distance=max_distance,
         )
         load_print("Writing data...")
         data.write_ipc(path)
@@ -75,6 +79,7 @@ def _read_data(
     max_missing: float,
     lat_diff: float,
     long_diff: float,
+    max_distance: int,
 ) -> pl.DataFrame:
     date_range = (
         (
@@ -114,6 +119,7 @@ def _read_data(
         needed_features=needed_features,
         max_missing=max_missing,
     )
+    data = _aggregate_data(quality_data, data, max_distance=max_distance)
     return data
 
 
@@ -148,7 +154,7 @@ def _get_stations(
                 & (pl.col("DLY_LAST_DATE") >= date_range[1])
             )
             .select(
-                pl.col("STN_ID").alias("station_id"),
+                pl.col("STN_ID").alias("weather_id"),
                 pl.col("STATION_NAME").alias("station_name"),
                 pl.col("LATITUDE").alias("lat") / 10**7,
                 pl.col("LONGITUDE").alias("long") / 10**7,
@@ -224,10 +230,74 @@ def _get_station_temporal_data(
 def _select_stations(
     stations: pl.DataFrame, *, needed_features: list[str], max_missing: float
 ) -> pl.DataFrame:
-    null = stations.group_by("station_id").agg(pl.all().is_null().mean())
+    null = stations.group_by("weather_id").agg(pl.all().is_null().mean())
     return stations.join(
         null.filter(
             pl.all_horizontal(pl.col(needed_features) <= max_missing)
-        ).select("station_id"),
-        on="station_id",
+        ).select("weather_id"),
+        on="weather_id",
     )
+
+
+def _aggregate_data(
+    quality_data: pl.DataFrame,
+    weather_data: pl.DataFrame,
+    *,
+    max_distance: int,
+) -> pl.DataFrame:
+    load_print("Aggregating data...")
+    quality = quality_data.select("station_id", "lat", "long").unique()
+    weather = weather_data.select("weather_id", "lat", "long").unique()
+
+    geod = pyproj.Geod(ellps="WGS84")
+    distances = pl.DataFrame(
+        [
+            {
+                "station_id": quality_row["station_id"],
+                "weather_id": weather_row["weather_id"],
+                "distance": geod.inv(
+                    quality_row["long"],
+                    quality_row["lat"],
+                    weather_row["long"],
+                    weather_row["lat"],
+                )[2],
+            }
+            for quality_row in quality.iter_rows(named=True)
+            for weather_row in weather.iter_rows(named=True)
+        ]
+    )
+
+    distances = (
+        distances.join(
+            distances.group_by("station_id")
+            .agg(pl.col("distance").min())
+            .filter(pl.col("distance") <= max_distance * 1000)
+            .select("station_id"),
+            on="station_id",
+        )
+        .sort("station_id", "distance")
+        .group_by("station_id")
+        .head(3)
+    )
+
+    weather_data = (
+        weather_data.drop("lat", "long")
+        .rename({"local_date": "date"})
+        .join(distances, on="weather_id")
+        .group_by("station_id", "date")
+        .agg(
+            (
+                pl.exclude(
+                    "station_id",
+                    "weather_id",
+                    "date",
+                    "distance",
+                    "station_name",
+                )
+                / pl.col("distance")
+            ).sum()
+            / (1 / pl.col("distance")).sum()
+        )
+    )
+
+    return weather_data
