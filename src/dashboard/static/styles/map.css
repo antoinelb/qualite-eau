@@ -1,23 +1,43 @@
 #map {
-  padding: 0 1em;
-  grid-row: 1;
   grid-column: 1;
+  grid-row: 1;
+  position: relative;
 
-  & .leaflet-control-container,
-  & .leaflet-control-attribution {
-    display: none;
+  & .loading {
+    animation: spin 4s linear infinite;
+    height: 3em;
+    left: calc(50% - 1.5em);
+    position: absolute;
+    stroke: #009999;
+    top: calc(50% - 1.5em);
+    width: 3em;
+
+    &[hidden] {
+      display: none;
+    }
   }
 
-  & .map__marker {
-    position: absolute;
-    background-color: blue;
-    border-radius: 50%;
-    cursor: pointer;
-    z-index: 1;
+  & #map__map {
+    height: 100%;
+    padding: 0 1em;
+    width: 100%;
 
-    &.map__marker--current {
-      background-color: green;
-      z-index: 2;
+    & .leaflet-control-container,
+    & .leaflet-control-attribution {
+      display: none;
+    }
+
+    & .map__marker {
+      background-color: blue;
+      border-radius: 50%;
+      cursor: pointer;
+      position: absolute;
+      z-index: 1;
+
+      &.map__marker--current {
+        background-color: green;
+        z-index: 2;
+      }
     }
   }
 }

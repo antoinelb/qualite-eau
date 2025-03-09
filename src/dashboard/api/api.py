@@ -22,7 +22,7 @@ static_dir = Path(__file__).parent / ".." / "static"
 ############
 
 
-def get_routes(data: Data) -> list[BaseRoute]:
+def get_routes() -> list[BaseRoute]:
     return [
         Route("/", endpoint=_index, methods=["GET"]),
         Route("/ping", endpoint=_ping, methods=["GET"]),
@@ -31,8 +31,8 @@ def get_routes(data: Data) -> list[BaseRoute]:
             "/static",
             app=StaticFiles(directory=str(static_dir.absolute())),
         ),
-        Mount("/map", routes=map.get_routes(data)),
-        Mount("/timeline", routes=timeline.get_routes(data)),
+        Mount("/map", routes=map.get_routes()),
+        Mount("/timeline", routes=timeline.get_routes()),
     ]
 
 

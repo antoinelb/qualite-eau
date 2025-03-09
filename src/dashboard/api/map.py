@@ -1,25 +1,23 @@
-import functools
-
-import plotly.graph_objects as go
 import polars as pl
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, PlainTextResponse, Response
-from starlette.routing import BaseRoute, Mount, Route
-from starlette.staticfiles import StaticFiles
+from starlette.responses import Response
+from starlette.routing import BaseRoute, Route
 
-from src.dashboard.utils.api import JSONResponse
-from src.data import Data
+from src import utils
+from src.data import read_quality_data
+
+from .utils import JSONResponse
 
 ############
 # external #
 ############
 
 
-def get_routes(data: Data) -> list[BaseRoute]:
+def get_routes() -> list[BaseRoute]:
     return [
         Route(
             "/",
-            endpoint=functools.partial(_get_data, data=data),
+            endpoint=_get_data,
             methods=["GET"],
         ),
     ]
@@ -30,10 +28,10 @@ def get_routes(data: Data) -> list[BaseRoute]:
 ############
 
 
-def _get_data(_: Request, data: Data) -> Response:
+def _get_data(_: Request) -> Response:
+    data, _ = read_quality_data(data_dir=utils.paths.data_dir, echo=True)
     return JSONResponse(
-        data["quality"]
-        .select(pl.col("station_id").alias("station"), "lat", "long")
+        data.select(pl.col("station_id").alias("station"), "lat", "long")
         .unique()
         .to_dicts()
     )

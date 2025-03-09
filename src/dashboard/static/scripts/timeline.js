@@ -7,7 +7,7 @@ import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 /*********/
 
 export const model = {
-  loading: false,
+  loading: true,
   preventEscape: false,
   data: null,
   currentStation: null,
@@ -109,7 +109,11 @@ export function initView(dispatch) {
   dispatch = createDispatch(dispatch);
   document.querySelector("body main").appendChild(
     create("section", { id: "timeline" }, [
+      create("svg", { class: "loading icon" }, [
+        create("use", { href: "#icon-loader" }),
+      ]),
       create("svg", {
+        id: "timeline__timeline",
         viewBox: "0 0 1000 500",
       }),
       create(
@@ -157,6 +161,14 @@ export function initView(dispatch) {
 export async function view(model, dispatch) {
   dispatch = createDispatch(dispatch);
 
+  if (model.loading) {
+    document.querySelector("#timeline > .loading").removeAttribute("hidden");
+    document.getElementById("timeline__timeline").setAttribute("hidden", true);
+  } else {
+    document.querySelector("#timeline > .loading").setAttribute("hidden", true);
+    document.getElementById("timeline__timeline").removeAttribute("hidden");
+  }
+
   if (model.data) {
     timelineView(model, dispatch);
     featureSelectionView(model, dispatch);
@@ -167,7 +179,7 @@ function timelineView(model, dispatch) {
   const quality = model.data.quality.sort((a, b) => a.date > b.date);
   const flow = model.data.flow.sort((a, b) => a.date > b.date);
   const weather = model.data.weather.sort((a, b) => a.date > b.date);
-  const svgNode = document.querySelector("#timeline svg");
+  const svgNode = document.getElementById("timeline__timeline");
   const svg = d3.select(svgNode);
   svg.selectAll("*").remove();
 

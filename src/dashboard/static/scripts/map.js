@@ -8,7 +8,7 @@ import "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
 /*********/
 
 export const model = {
-  loading: false,
+  loading: true,
   map: null,
   data: null,
   currentStation: null,
@@ -50,7 +50,7 @@ function createDispatch(dispatch) {
 
 async function createMap(dispatch) {
   await new Promise((resolve) => setTimeout(resolve, 100));
-  const map = L.map(document.getElementById("map"));
+  const map = L.map(document.getElementById("map__map"));
   dispatch({ type: "CreatedMap", data: map });
 }
 
@@ -68,6 +68,14 @@ export async function view(model, dispatch) {
   const globalDispatch = dispatch;
   dispatch = createDispatch(dispatch);
 
+  if (model.loading) {
+    document.querySelector("#map > svg").removeAttribute("hidden");
+    document.getElementById("map__map").setAttribute("hidden", true);
+  } else {
+    document.querySelector("#map > svg").setAttribute("hidden", true);
+    document.getElementById("map__map").removeAttribute("hidden");
+  }
+
   if (model.map) {
     initMapView(model.map);
   }
@@ -80,7 +88,14 @@ export function initView(dispatch) {
   dispatch = createDispatch(dispatch);
   document
     .querySelector("body main")
-    .appendChild(create("section", { id: "map" }));
+    .appendChild(
+      create("section", { id: "map" }, [
+        create("div", { id: "map__map", hidden: true }),
+        create("svg", { class: "loading icon" }, [
+          create("use", { href: "#icon-loader" }),
+        ]),
+      ]),
+    );
 }
 
 function initMapView(map) {

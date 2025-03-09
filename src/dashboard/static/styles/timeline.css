@@ -1,22 +1,37 @@
 #timeline {
-  grid-row: 2;
   grid-column: 1;
+  grid-row: 2;
+  position: relative;
 
-  & svg {
+  & .loading {
+    animation: spin 4s linear infinite;
+    height: 3em;
+    left: calc(50% - 1.5em);
+    position: absolute;
+    stroke: #009999;
+    top: calc(50% - 1.5em);
+    width: 3em;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  & #timeline__timeline {
     height: 100%;
     width: 100%;
   }
 
   & #timeline__selector {
+    display: block;
+    height: 100%;
+    left: 0;
     position: absolute;
     top: 0;
-    left: 0;
-    height: 100%;
-    width: 100%;
     transform: scale(1);
     transform-origin: center center;
-    display: block;
     transition: transform 300ms;
+    width: 100%;
     z-index: 1000;
 
     &[hidden] {
@@ -24,24 +39,24 @@
     }
 
     & form {
-      position: absolute;
-      bottom: 5em;
-      left: 10%;
-      width: calc(80% - 2em);
-      padding: 0.5em 1em;
       background: hsl(var(--bg));
-      box-shadow: 0 0.5em 1em 0.25em hsla(var(--theme), 0.25);
       border: 0.1em solid hsl(var(--theme));
       border-radius: 0.5em;
+      bottom: 5em;
+      box-shadow: 0 0.5em 1em 0.25em hsla(var(--theme), 0.25);
+      left: 10%;
+      padding: 0.5em 1em;
+      position: absolute;
+      width: calc(80% - 2em);
 
       & h2 {
-        text-align: center;
         margin: 0;
+        text-align: center;
       }
 
       & h3 {
-        margin-top: 1em;
         margin-bottom: 0.25em;
+        margin-top: 1em;
 
         &:first-of-type {
           margin-top: 0em;
@@ -49,16 +64,16 @@
       }
 
       & div {
+        column-gap: 0.5em;
         display: flex;
         flex-flow: row wrap;
-        column-gap: 0.5em;
 
         & button {
           background: none;
-          padding: 0;
-          height: auto;
-          font-size: 1rem;
           box-shadow: none;
+          font-size: 1rem;
+          height: auto;
+          padding: 0;
 
           &:hover {
             color: hsl(var(--theme-more));

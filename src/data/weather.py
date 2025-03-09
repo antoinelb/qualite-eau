@@ -26,7 +26,8 @@ def read_weather_data(
     lat_diff: float = 1,
     long_diff: float = 2,
     max_distance: int = 50,
-) -> pl.DataFrame:
+    echo: bool = True,
+) -> tuple[pl.DataFrame, str]:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
 
@@ -56,14 +57,15 @@ def read_weather_data(
             lat_diff=lat_diff,
             long_diff=long_diff,
             max_distance=max_distance,
+            echo=echo,
         )
-        load_print("Writing data...")
+        load_print("Writing data...", echo=echo)
         data.write_ipc(path)
         data.write_csv(path.parent / f"{path.stem}.csv")
 
-    done_print("Read weather data.")
+    done_print("Read weather data.", echo=echo)
 
-    return data
+    return data, hash_
 
 
 ############
@@ -80,6 +82,7 @@ def _read_data(
     lat_diff: float,
     long_diff: float,
     max_distance: int,
+    echo: bool = True,
 ) -> pl.DataFrame:
     date_range = (
         (
@@ -107,19 +110,19 @@ def _read_data(
         date_range=date_range,
         lat_range=lat_range,
         long_range=long_range,
+        echo=echo,
     )
     data = _get_temporal_data(
-        stations,
-        date_range,
-        data_dir=data_dir,
-        prev_hash=hash_,
+        stations, date_range, data_dir=data_dir, prev_hash=hash_, echo=echo
     )
     data = _select_stations(
         data,
         needed_features=needed_features,
         max_missing=max_missing,
     )
-    data = _aggregate_data(quality_data, data, max_distance=max_distance)
+    data = _aggregate_data(
+        quality_data, data, max_distance=max_distance, echo=echo
+    )
     return data
 
 
@@ -129,6 +132,7 @@ def _get_stations(
     date_range: tuple[str, str],
     lat_range: tuple[float, float],
     long_range: tuple[float, float],
+    echo: bool = True,
 ) -> tuple[pl.DataFrame, str]:
     hash_ = hash_config(
         {
@@ -142,7 +146,7 @@ def _get_stations(
     if path.exists():
         return pl.read_ipc(path), hash_
     else:
-        load_print("Reading stations...")
+        load_print("Reading stations...", echo=echo)
         url = "https://api.weather.gc.ca/collections/climate-stations/items?f=json&lang=en-CA&limit=10000&additionalProp1=%7B%7D&skipGeometry=false&offset=0"
         resp = httpx.get(url)
         data = (
@@ -174,6 +178,7 @@ def _get_temporal_data(
     *,
     data_dir: Path,
     prev_hash: str,
+    echo: bool = True,
 ) -> pl.DataFrame:
     path = data_dir / f"temporal_data_{prev_hash}.ipc"
     if path.exists():
@@ -183,7 +188,9 @@ def _get_temporal_data(
             [
                 _get_station_temporal_data(station, date_range)
                 for station in load_progress(
-                    stations["station_name"], "Reading station data..."
+                    stations["station_name"],
+                    "Reading station data...",
+                    echo=echo,
                 )
             ]
         )
@@ -244,8 +251,9 @@ def _aggregate_data(
     weather_data: pl.DataFrame,
     *,
     max_distance: int,
+    echo: bool = True,
 ) -> pl.DataFrame:
-    load_print("Aggregating data...")
+    load_print("Aggregating data...", echo=echo)
     quality = quality_data.select("station_id", "lat", "long").unique()
     weather = weather_data.select("weather_id", "lat", "long").unique()
 

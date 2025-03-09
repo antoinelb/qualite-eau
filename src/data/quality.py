@@ -15,11 +15,15 @@ logging.getLogger("fastexcel.types.dtype").setLevel(logging.ERROR)
 ############
 
 
-def read_quality_data(*, data_dir: Path | str) -> pl.DataFrame:
+def read_quality_data(
+    *, data_dir: Path | str, echo: bool = True
+) -> tuple[pl.DataFrame, str]:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
 
     data_dir = data_dir / "quality"
+
+    hash_ = ""
 
     path = data_dir / "quality.ipc"
 
@@ -28,13 +32,13 @@ def read_quality_data(*, data_dir: Path | str) -> pl.DataFrame:
 
     else:
         data = _read_data(data_dir=data_dir)
-        load_print("Writing data...")
+        load_print("Writing data...", echo=echo)
         data.write_ipc(path)
         data.write_csv(path.parent / f"{path.stem}.csv")
 
-    done_print("Read quality data.")
+    done_print("Read quality data.", echo=echo)
 
-    return data
+    return data, hash_
 
 
 ############
@@ -42,33 +46,35 @@ def read_quality_data(*, data_dir: Path | str) -> pl.DataFrame:
 ############
 
 
-def _read_data(*, data_dir: Path) -> pl.DataFrame:
-    stationary_data = _read_stationary_data(data_dir=data_dir)
-    _download_temporal_data_files(stationary_data, data_dir=data_dir)
-    temporal_data = _read_temporal_data_files(data_dir=data_dir)
-    data = _join_data(stationary_data, temporal_data)
+def _read_data(*, data_dir: Path, echo: bool = True) -> pl.DataFrame:
+    stationary_data = _read_stationary_data(data_dir=data_dir, echo=echo)
+    _download_temporal_data_files(
+        stationary_data, data_dir=data_dir, echo=echo
+    )
+    temporal_data = _read_temporal_data_files(data_dir=data_dir, echo=echo)
+    data = _join_data(stationary_data, temporal_data, echo=echo)
     data = _select_columns(data)
     data = _clean_data(data)
     return data
 
 
-def _read_stationary_data(*, data_dir: Path) -> pl.DataFrame:
+def _read_stationary_data(
+    *, data_dir: Path, echo: bool = True
+) -> pl.DataFrame:
     url = "https://www.donneesquebec.ca/recherche/dataset/bf2ca474-b331-4d35-ad09-351ca8f89b27/resource/7e0dfa92-7480-425a-8dab-5eb52a4d9b94/download/physicochimie_bacteriologie_csv.zip"
 
     data_dir.mkdir(exist_ok=True)
 
     zip_file = data_dir / "stations.zip"
     if not zip_file.exists():
-        load_print("Downloading station zip file...")
+        load_print("Downloading station zip file...", echo=echo)
         urllib.request.urlretrieve(url, zip_file)
-        done_print("Downloaded station zip file.")
 
     stations_csv = "physico_bacterio_p.csv"
     if not (data_dir / stations_csv).exists():
-        load_print("Extracting stations csv file...")
+        load_print("Extracting stations csv file...", echo=echo)
         with zipfile.ZipFile(zip_file) as f:
             f.extract(stations_csv, data_dir)
-        done_print("Extracted stations csv file.")
 
     stations_path = data_dir / "stationary_data.ipc"
     if stations_path.exists():
@@ -88,7 +94,7 @@ def _read_stationary_data(*, data_dir: Path) -> pl.DataFrame:
 
 
 def _download_temporal_data_files(
-    stationary_data: pl.DataFrame, *, data_dir: Path
+    stationary_data: pl.DataFrame, *, data_dir: Path, echo: bool = True
 ) -> None:
     """
     Downloads the excel files containing the temporal data for each station
@@ -116,12 +122,14 @@ def _download_temporal_data_files(
         .drop_nulls()
     )
 
-    for url in load_progress(urls, "Downloading excel files..."):
+    for url in load_progress(urls, "Downloading excel files...", echo=echo):
         if not (data_dir / url.split("/")[-1]).exists():
             urllib.request.urlretrieve(url, data_dir / url.split("/")[-1])
 
 
-def _read_temporal_data_files(*, data_dir: Path) -> pl.DataFrame:
+def _read_temporal_data_files(
+    *, data_dir: Path, echo: bool = True
+) -> pl.DataFrame:
     path = data_dir / "temporal_data.ipc"
     if path.exists():
         data = pl.read_ipc(path)
@@ -136,7 +144,7 @@ def _read_temporal_data_files(*, data_dir: Path) -> pl.DataFrame:
             ],
             how="diagonal_relaxed",
         )
-        load_print("Caching temporal data...")
+        load_print("Caching temporal data...", echo=echo)
         data.write_ipc(path)
 
     return data
@@ -162,7 +170,10 @@ def _read_temporal_data(path: Path) -> pl.DataFrame:
 
 
 def _join_data(
-    stationary_data: pl.DataFrame, temporal_data: pl.DataFrame
+    stationary_data: pl.DataFrame,
+    temporal_data: pl.DataFrame,
+    *,
+    echo: bool = True,
 ) -> pl.DataFrame:
     """
     Joins the temporal data to the stationary one.
@@ -179,7 +190,7 @@ def _join_data(
     pl.DataFrame
         Joined data
     """
-    load_print("Joining data...")
+    load_print("Joining data...", echo=echo)
     data = (
         stationary_data.join(
             temporal_data.drop("zgiesl"),

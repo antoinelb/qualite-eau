@@ -14,26 +14,28 @@ from src.utils.print import done_print, load_print, load_progress
 
 
 def read_flow_data(
-    quality_data: pl.DataFrame, *, data_dir: Path | str
-) -> pl.DataFrame:
+    quality_data: pl.DataFrame, *, data_dir: Path | str, echo: bool = True
+) -> tuple[pl.DataFrame, str]:
     if isinstance(data_dir, str):
         data_dir = Path(data_dir)
 
     data_dir = data_dir / "flow"
+
+    hash_ = ""
 
     path = data_dir / "flow.ipc"
 
     if path.exists():
         data = pl.read_ipc(path)
     else:
-        data = _read_data(quality_data, data_dir=data_dir)
-        load_print("Writing data...")
+        data = _read_data(quality_data, data_dir=data_dir, echo=echo)
+        load_print("Writing data...", echo=echo)
         data.write_ipc(path)
         data.write_csv(path.parent / f"{path.stem}.csv")
 
-    done_print("Read flow data.")
+    done_print("Read flow data.", echo=echo)
 
-    return data
+    return data, hash_
 
 
 ############
@@ -41,8 +43,10 @@ def read_flow_data(
 ############
 
 
-def _read_data(quality_data: pl.DataFrame, *, data_dir: Path) -> pl.DataFrame:
-    segments = _read_river_segments(data_dir)
+def _read_data(
+    quality_data: pl.DataFrame, *, data_dir: Path, echo: bool = True
+) -> pl.DataFrame:
+    segments = _read_river_segments(data_dir, echo=echo)
     segments = _determine_needed_segment_ids(
         quality_data, segments, data_dir=data_dir
     )
@@ -51,23 +55,23 @@ def _read_data(quality_data: pl.DataFrame, *, data_dir: Path) -> pl.DataFrame:
     )
 
 
-def _read_river_segments(data_dir: Path) -> pl.DataFrame:
+def _read_river_segments(data_dir: Path, *, echo: bool = True) -> pl.DataFrame:
     url = "https://www.donneesquebec.ca/recherche/dataset/8bc217ff-d25d-4f55-a9a7-ada3df4b29a7/resource/f3264c11-1fc3-4748-a46b-ecbe61a19681/download/atlashydroclimatique_2022.zip"
 
     data_dir.mkdir(exist_ok=True)
 
     zip_file = data_dir / "segments.zip"
     if not zip_file.exists():
-        load_print("Downloading segments zip file...")
+        load_print("Downloading segments zip file...", echo=echo)
         urllib.request.urlretrieve(url, zip_file)
 
     shp_path = data_dir / "AtlasHydroclimatique_2022.shp"
     if not shp_path.exists():
-        load_print("Extracting segments shp file...")
+        load_print("Extracting segments shp file...", echo=echo)
         with zipfile.ZipFile(zip_file) as f:
             f.extractall(data_dir)
 
-    load_print("Reading segments...")
+    load_print("Reading segments...", echo=echo)
     geom_data = gpd.read_file(shp_path)
     data = pl.from_pandas(geom_data.drop(columns="geometry")).with_columns(
         pl.Series("geometry", geom_data["geometry"].tolist())
@@ -120,7 +124,7 @@ def _determine_needed_segment_ids(
 
 
 def _read_segments_data(
-    segments: pl.DataFrame, *, data_dir: Path
+    segments: pl.DataFrame, *, data_dir: Path, echo: bool = True
 ) -> pl.DataFrame:
     path = data_dir / "segments_data.ipc"
     if path.exists():
@@ -130,11 +134,11 @@ def _read_segments_data(
             [
                 _read_segment_data(segment)
                 for segment in load_progress(
-                    segments["segment"], "Reading segments data..."
+                    segments["segment"], "Reading segments data...", echo=echo
                 )
             ]
         )
-        load_print("Writing segments data...")
+        load_print("Writing segments data...", echo=echo)
         data = segments.join(segments_data_, on="segment").rename(
             {"segment": "flow_id"}
         )

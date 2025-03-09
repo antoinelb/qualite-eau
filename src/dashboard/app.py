@@ -16,11 +16,11 @@ from .logging import init_logging, logger
 def create_app() -> Starlette:
     init_logging()
 
-    data = read_data(data_dir=Path(__file__).parent / ".." / ".." / "data")
+    # data = read_data(data_dir=Path(__file__).parent / ".." / ".." / "data")
 
     app = Starlette(
         debug=config.DEBUG,
-        routes=api.get_routes(data),
+        routes=api.get_routes(),
     )
 
     logger.info("App started.")
