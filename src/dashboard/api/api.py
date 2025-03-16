@@ -6,9 +6,7 @@ from starlette.responses import HTMLResponse, PlainTextResponse, Response
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from src.data import Data
-
-from . import map, timeline
+from . import data, models
 
 #########
 # types #
@@ -31,8 +29,8 @@ def get_routes() -> list[BaseRoute]:
             "/static",
             app=StaticFiles(directory=str(static_dir.absolute())),
         ),
-        Mount("/map", routes=map.get_routes()),
-        Mount("/timeline", routes=timeline.get_routes()),
+        Mount("/data", routes=data.get_routes()),
+        Mount("/models", routes=models.get_routes()),
     ]
 
 

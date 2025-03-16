@@ -20,7 +20,7 @@
   & #map__map {
     height: 100%;
     padding: 0 1em;
-    width: 100%;
+    width: calc(100% - 2em);
 
     & .leaflet-control-container,
     & .leaflet-control-attribution {

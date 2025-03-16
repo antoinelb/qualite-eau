@@ -1,6 +1,8 @@
 @import "./header.css";
 @import "./map.css";
 @import "./timeline.css";
+@import "./performance.css";
+@import "./explainability.css";
 
 :root {
   --theme: 270, 82%, 35%;

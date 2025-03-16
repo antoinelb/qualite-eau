@@ -96,7 +96,7 @@ function createDispatch(dispatch) {
 }
 
 async function getData(dispatch, station) {
-  const resp = await fetch(`/timeline?station=${station}`);
+  const resp = await fetch(`/data/timeline?station=${station}`);
   const data = await resp.json();
   dispatch({ type: "GotData", data: data });
 }

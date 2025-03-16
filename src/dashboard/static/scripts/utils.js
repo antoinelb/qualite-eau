@@ -7,12 +7,9 @@ export function create(type, attributes = {}, children = [], events = []) {
     node.setAttribute(key, attributes[key]);
   });
   children.forEach((child) => {
-    if (typeof child === "string") {
+    if ((typeof child === "string") | (typeof child === "number")) {
       node.appendChild(document.createTextNode(child));
     } else {
-      if (typeof child !== "object") {
-        console.log(child, typeof child);
-      }
       node.appendChild(child);
     }
   });

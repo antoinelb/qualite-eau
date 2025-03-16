@@ -55,7 +55,7 @@ async function createMap(dispatch) {
 }
 
 async function getData(dispatch) {
-  const resp = await fetch("/map");
+  const resp = await fetch("/data/map");
   const data = await resp.json();
   dispatch({ type: "GotData", data: data });
 }
