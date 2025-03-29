@@ -14,28 +14,30 @@ from src.utils.print import done_print, load_print, load_progress
 
 
 def read_flow_data(
-    quality_data: pl.DataFrame, *, data_dir: Path | str, echo: bool = True
-) -> tuple[pl.DataFrame, str]:
-    if isinstance(data_dir, str):
-        data_dir = Path(data_dir)
-
+    quality_data: pl.DataFrame,
+    *,
+    data_dir: Path,
+    echo: bool = True,
+    echo_indent: int = 0,
+) -> pl.DataFrame:
     data_dir = data_dir / "flow"
-
-    hash_ = ""
+    data_dir.mkdir(exist_ok=True)
 
     path = data_dir / "flow.ipc"
 
     if path.exists():
         data = pl.read_ipc(path)
     else:
-        data = _read_data(quality_data, data_dir=data_dir, echo=echo)
-        load_print("Writing data...", echo=echo)
+        data = _read_data(
+            quality_data, data_dir=data_dir, echo=echo, echo_indent=echo_indent
+        )
+        load_print("Writing data...", echo=echo, indent=echo_indent)
         data.write_ipc(path)
         data.write_csv(path.parent / f"{path.stem}.csv")
 
-    done_print("Read flow data.", echo=echo)
+    done_print("Read flow data.", echo=echo, indent=echo_indent)
 
-    return data, hash_
+    return data
 
 
 ############
@@ -44,34 +46,46 @@ def read_flow_data(
 
 
 def _read_data(
-    quality_data: pl.DataFrame, *, data_dir: Path, echo: bool = True
+    quality_data: pl.DataFrame,
+    *,
+    data_dir: Path,
+    echo: bool = True,
+    echo_indent: int = 0,
 ) -> pl.DataFrame:
-    segments = _read_river_segments(data_dir, echo=echo)
+    segments = _read_river_segments(
+        data_dir, echo=echo, echo_indent=echo_indent
+    )
     segments = _determine_needed_segment_ids(
         quality_data, segments, data_dir=data_dir
     )
-    return _read_segments_data(segments, data_dir=data_dir).drop(
-        "distance", "lat_troncon", "long_troncon"
-    )
+    return _read_segments_data(
+        segments, data_dir=data_dir, echo=echo, echo_indent=echo_indent
+    ).drop("distance", "lat_troncon", "long_troncon")
 
 
-def _read_river_segments(data_dir: Path, *, echo: bool = True) -> pl.DataFrame:
+def _read_river_segments(
+    data_dir: Path, *, echo: bool = True, echo_indent: int = 0
+) -> pl.DataFrame:
     url = "https://www.donneesquebec.ca/recherche/dataset/8bc217ff-d25d-4f55-a9a7-ada3df4b29a7/resource/f3264c11-1fc3-4748-a46b-ecbe61a19681/download/atlashydroclimatique_2022.zip"
 
     data_dir.mkdir(exist_ok=True)
 
     zip_file = data_dir / "segments.zip"
     if not zip_file.exists():
-        load_print("Downloading segments zip file...", echo=echo)
+        load_print(
+            "Downloading segments zip file...", echo=echo, indent=echo_indent
+        )
         urllib.request.urlretrieve(url, zip_file)
 
     shp_path = data_dir / "AtlasHydroclimatique_2022.shp"
     if not shp_path.exists():
-        load_print("Extracting segments shp file...", echo=echo)
+        load_print(
+            "Extracting segments shp file...", echo=echo, indent=echo_indent
+        )
         with zipfile.ZipFile(zip_file) as f:
             f.extractall(data_dir)
 
-    load_print("Reading segments...", echo=echo)
+    load_print("Reading segments...", echo=echo, indent=echo_indent)
     geom_data = gpd.read_file(shp_path)
     data = pl.from_pandas(geom_data.drop(columns="geometry")).with_columns(
         pl.Series("geometry", geom_data["geometry"].tolist())
@@ -124,7 +138,11 @@ def _determine_needed_segment_ids(
 
 
 def _read_segments_data(
-    segments: pl.DataFrame, *, data_dir: Path, echo: bool = True
+    segments: pl.DataFrame,
+    *,
+    data_dir: Path,
+    echo: bool = True,
+    echo_indent: int = 0,
 ) -> pl.DataFrame:
     path = data_dir / "segments_data.ipc"
     if path.exists():
@@ -134,11 +152,14 @@ def _read_segments_data(
             [
                 _read_segment_data(segment)
                 for segment in load_progress(
-                    segments["segment"], "Reading segments data...", echo=echo
+                    segments["segment"],
+                    "Reading segments data...",
+                    echo=echo,
+                    indent=echo_indent,
                 )
             ]
         )
-        load_print("Writing segments data...", echo=echo)
+        load_print("Writing segments data...", echo=echo, indent=echo_indent)
         data = segments.join(segments_data_, on="segment").rename(
             {"segment": "flow_id"}
         )

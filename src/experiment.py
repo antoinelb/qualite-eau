@@ -1,0 +1,121 @@
+import shutil
+from pathlib import Path
+
+import polars as pl
+import pydantic
+import ruamel.yaml
+
+from src import utils
+from src.utils.print import done_print, load_print
+
+from . import data as data_
+from . import model as model_
+from . import preprocess as preprocess_
+
+#########
+# types #
+#########
+
+
+class Config(pydantic.BaseModel):
+    name: str
+    experiment: str = "dev"
+    hash: str = ""
+    data: data_.Config = data_.Config()
+    preprocess: preprocess_.Config = preprocess_.Config()
+    model: pydantic.SerializeAsAny[model_.Config] = model_.parse_config()
+
+    _hash_config = utils.validators.hash_config()
+
+
+############
+# external #
+############
+
+
+def read_config(path: Path | str) -> Config:
+    if isinstance(path, str):
+        path = Path(path)
+    yaml = ruamel.yaml.YAML()
+    config = yaml.load(path)
+    config["name"] = path.stem
+    return Config(**config)
+
+
+def save_config(config: Config, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    config_ = _add_comments(config)
+    del config_["name"]
+    yaml = ruamel.yaml.YAML()
+    yaml.dump(config_, path)
+
+
+def run_experiment(
+    config: Config,
+    data_dir: Path,
+    *,
+    skip_carbon: bool = False,
+    echo: bool = True,
+) -> None:
+    print(
+        f"\033[1m\033[95m[-] Running experiment {config.name}\033[0m".ljust(
+            shutil.get_terminal_size().columns
+        )
+    )
+
+    experiment_dir = (
+        data_dir
+        / "experiments"
+        / config.experiment
+        / f"{config.name}_{config.hash}"
+    )
+    experiment_dir.mkdir(parents=True, exist_ok=True)
+    ruamel.yaml.YAML().dump(config.model_dump(), experiment_dir / "config.yml")
+
+    data = data_.read_data(config.data, data_dir, echo=echo, echo_indent=2)
+    train_data = data.filter(pl.col("dataset") == "train").drop("dataset")
+    test_data = data.filter(pl.col("dataset") == "test").drop("dataset")
+
+    load_print(
+        "Running preprocessing pipeline...", echo=echo, indent=2, end="\n"
+    )
+    preprocess = preprocess_.Preprocess(
+        config.preprocess,
+        train_data,
+        data_dir=data_dir,
+        prev_hash=config.data.hash,
+    )
+    train_inputs, train_labels = preprocess(train_data, cache_name="train")
+    test_inputs, test_labels = preprocess(test_data, cache_name="test")
+    done_print(
+        "Ran preprocessing pipeline.",
+        echo=echo,
+        indent=2,
+        overwrite_n_extra_lines=1,
+    )
+
+    model = model_.get_model(
+        config.model,
+        (train_inputs, train_labels),
+        data_dir=data_dir,
+        prev_hash=f"{config.data.hash}{config.preprocess.hash}",
+        echo=echo,
+        echo_indent=2,
+    )
+
+
+############
+# internal #
+############
+
+
+def _add_comments(config: Config) -> ruamel.yaml.CommentedMap:
+    config_ = ruamel.yaml.CommentedMap(config.model_dump())
+    config_.yaml_add_eol_comment("name of the experiment", "experiment")
+    config_.yaml_add_eol_comment(
+        "hash of the config (automatically modified)", "hash"
+    )
+    config_["data"] = data_.add_comments(config.data)
+    config_["preprocess"] = preprocess_.add_comments(config.preprocess)
+    config_["model"] = model_.add_comments(config.model)
+    return config_

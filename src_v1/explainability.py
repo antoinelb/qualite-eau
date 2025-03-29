@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import plotly.graph_objects as go
 import polars as pl
@@ -15,8 +17,13 @@ def evaluate(
     train_data: pl.DataFrame,
     test_data: pl.DataFrame,
     preprocess: Preprocess,
-    models: dict[str, Model],
+    model: Model,
+    *,
+    data_dir: str | Path,
 ) -> pl.DataFrame:
+    if not isinstance(data_dir, Path):
+        data_dir = Path(data_dir)
+
     train_inputs, train_labels = preprocess(train_data)
     test_inputs, test_labels = preprocess(test_data)
 

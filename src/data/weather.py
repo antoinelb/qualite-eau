@@ -2,70 +2,98 @@ from pathlib import Path
 
 import httpx
 import polars as pl
+import pydantic
 import pyproj
+import ruamel.yaml
 
+from src import utils
 from src.utils.config import hash_config
 from src.utils.print import done_print, load_print, load_progress
+
+#########
+# types #
+#########
+
+
+class Config(pydantic.BaseModel):
+    needed_features: list[str] = [
+        "max_temperature",
+        "min_temperature",
+        "mean_temperature",
+        "total_precipitation",
+    ]
+    max_missing: float = 0.2
+    lat_diff: float = 1
+    long_diff: float = 2
+    max_distance: int = 50
+    hash: str = ""
+
+    _hash_config = utils.validators.hash_config()
+
 
 ############
 # external #
 ############
 
 
+def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
+    config_ = ruamel.yaml.CommentedMap(config.model_dump())
+    config_.yaml_add_eol_comment(
+        "features needed under a certain missing threshold for the weather station to be considered",
+        "needed_features",
+    )
+    config_.yaml_add_eol_comment(
+        "maximum missing threshold for needed features for the weather station to be considered",
+        "max_missing",
+    )
+    config_.yaml_add_eol_comment(
+        "added latitude on each side of Quebec to consider weather stations",
+        "lat_diff",
+    )
+    config_.yaml_add_eol_comment(
+        "added longitude on each side of Quebec to consider weather stations",
+        "long_diff",
+    )
+    config_.yaml_add_eol_comment(
+        "maximum distance from a quality station for the weather station to be considered",
+        "max_distance",
+    )
+    config_.yaml_add_eol_comment(
+        "hash of the config (automatically modified)", "hash"
+    )
+    return config_
+
+
 def read_weather_data(
+    config: Config,
     quality_data: pl.DataFrame,
     *,
-    data_dir: str | Path,
-    needed_features: list[str] = [
-        "max_temperature",
-        "min_temperature",
-        "mean_temperature",
-        "total_precipitation",
-    ],
-    max_missing: float = 0.2,
-    lat_diff: float = 1,
-    long_diff: float = 2,
-    max_distance: int = 50,
+    data_dir: Path,
     echo: bool = True,
-) -> tuple[pl.DataFrame, str]:
-    if isinstance(data_dir, str):
-        data_dir = Path(data_dir)
-
-    hash_ = hash_config(
-        {
-            "needed_features": needed_features,
-            "max_missing": max_missing,
-            "lat_diff": lat_diff,
-            "long_diff": long_diff,
-            "max_distance": max_distance,
-        }
-    )
-
+    echo_indent: int = 0,
+) -> pl.DataFrame:
     data_dir = data_dir / "weather"
     data_dir.mkdir(exist_ok=True)
 
-    path = data_dir / f"weather_{hash_}.ipc"
+    path = data_dir / f"weather_{config.hash}.ipc"
 
     if path.exists():
         data = pl.read_ipc(path)
     else:
         data = _read_data(
+            config,
             quality_data,
             data_dir=data_dir,
-            needed_features=needed_features,
-            max_missing=max_missing,
-            lat_diff=lat_diff,
-            long_diff=long_diff,
-            max_distance=max_distance,
             echo=echo,
+            echo_indent=echo_indent,
         )
-        load_print("Writing data...", echo=echo)
+        load_print("Writing data...", echo=echo, indent=echo_indent)
         data.write_ipc(path)
         data.write_csv(path.parent / f"{path.stem}.csv")
 
-    done_print("Read weather data.", echo=echo)
+    done_print("Read weather data.", echo=echo, indent=echo_indent)
 
-    return data, hash_
+    return data
 
 
 ############
@@ -74,15 +102,12 @@ def read_weather_data(
 
 
 def _read_data(
+    config: Config,
     quality_data: pl.DataFrame,
     *,
     data_dir: Path,
-    needed_features: list[str],
-    max_missing: float,
-    lat_diff: float,
-    long_diff: float,
-    max_distance: int,
     echo: bool = True,
+    echo_indent: int = 0,
 ) -> pl.DataFrame:
     date_range = (
         (
@@ -97,12 +122,12 @@ def _read_data(
         ),
     )
     lat_range = (
-        quality_data["lat"].min() - lat_diff,  # type: ignore
-        quality_data["lat"].max() + lat_diff,  # type: ignore
+        quality_data["lat"].min() - config.lat_diff,  # type: ignore
+        quality_data["lat"].max() + config.lat_diff,  # type: ignore
     )
     long_range = (
-        quality_data["long"].min() - long_diff,  # type: ignore
-        quality_data["long"].max() + long_diff,  # type: ignore
+        quality_data["long"].min() - config.long_diff,  # type: ignore
+        quality_data["long"].max() + config.long_diff,  # type: ignore
     )
 
     stations, hash_ = _get_stations(
@@ -111,17 +136,27 @@ def _read_data(
         lat_range=lat_range,
         long_range=long_range,
         echo=echo,
+        echo_indent=echo_indent,
     )
     data = _get_temporal_data(
-        stations, date_range, data_dir=data_dir, prev_hash=hash_, echo=echo
+        stations,
+        date_range,
+        data_dir=data_dir,
+        prev_hash=hash_,
+        echo=echo,
+        echo_indent=echo_indent,
     )
     data = _select_stations(
         data,
-        needed_features=needed_features,
-        max_missing=max_missing,
+        needed_features=config.needed_features,
+        max_missing=config.max_missing,
     )
     data = _aggregate_data(
-        quality_data, data, max_distance=max_distance, echo=echo
+        quality_data,
+        data,
+        max_distance=config.max_distance,
+        echo=echo,
+        echo_indent=echo_indent,
     )
     return data
 
@@ -133,6 +168,7 @@ def _get_stations(
     lat_range: tuple[float, float],
     long_range: tuple[float, float],
     echo: bool = True,
+    echo_indent: int = 0,
 ) -> tuple[pl.DataFrame, str]:
     hash_ = hash_config(
         {
@@ -146,7 +182,7 @@ def _get_stations(
     if path.exists():
         return pl.read_ipc(path), hash_
     else:
-        load_print("Reading stations...", echo=echo)
+        load_print("Reading stations...", echo=echo, indent=echo_indent)
         url = "https://api.weather.gc.ca/collections/climate-stations/items?f=json&lang=en-CA&limit=10000&additionalProp1=%7B%7D&skipGeometry=false&offset=0"
         resp = httpx.get(url)
         data = (
@@ -179,6 +215,7 @@ def _get_temporal_data(
     data_dir: Path,
     prev_hash: str,
     echo: bool = True,
+    echo_indent: int = 0,
 ) -> pl.DataFrame:
     path = data_dir / f"temporal_data_{prev_hash}.ipc"
     if path.exists():
@@ -191,6 +228,7 @@ def _get_temporal_data(
                     stations["station_name"],
                     "Reading station data...",
                     echo=echo,
+                    indent=echo_indent,
                 )
             ]
         )
@@ -252,8 +290,9 @@ def _aggregate_data(
     *,
     max_distance: int,
     echo: bool = True,
+    echo_indent: int = 0,
 ) -> pl.DataFrame:
-    load_print("Aggregating data...", echo=echo)
+    load_print("Aggregating data...", echo=echo, indent=echo_indent)
     quality = quality_data.select("station_id", "lat", "long").unique()
     weather = weather_data.select("weather_id", "lat", "long").unique()
 

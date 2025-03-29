@@ -1,6 +1,15 @@
-import typer
+print("[*] Importing modules...", end="\r")
+import glob  # noqa
+import itertools  # noqa
+from pathlib import Path  # noqa
 
-from . import dashboard, data, utils
+import typer  # noqa
+
+from src.utils.print import done_print  # noqa
+
+from . import experiment  # noqa
+
+print("\r\033[1m\033[92m[+]\033[0m Imported modules.".ljust(80))
 
 ############
 # external #
@@ -22,24 +31,74 @@ def _init_cli() -> typer.Typer:
         context_settings={"help_option_names": ["-h", "--help"]},
         pretty_exceptions_enable=False,
         pretty_exceptions_show_locals=False,
-        add_completion=False,
     )
-    cli.command("download")(_download)
-    cli.command("d", hidden=True)(_download)
+    cli.command("create")(_create_or_update)
+    cli.command("c", hidden=True)(_create_or_update)
     cli.command("run")(_run)
     cli.command("r", hidden=True)(_run)
     return cli
 
 
-def _run() -> None:
+def _create_or_update(
+    files: list[str] = typer.Argument(
+        ...,
+        help="File(s) to create or update (a .yml extension will be added "
+        "if missing)",
+    )
+) -> None:
     """
-    (r) Runs the dashboard
+    (c) Creates or updates experiment config files with defaults.
     """
-    dashboard.run_server()
+    files = [
+        f"{file}.yml" if not file.endswith(".yml") else file for file in files
+    ]
+    for file in _expand_paths(files):
+        path = Path(file)
+        try:
+            config = experiment.read_config(path)
+            experiment.save_config(config, path)
+            done_print(f"Updated config {file}.")
+        except FileNotFoundError:
+            config = experiment.Config(name=path.stem)
+            experiment.save_config(config, path)
+            done_print(f"Created config {file}.")
 
 
-def _download() -> None:
+def _run(
+    configs: list[str] = typer.Argument(
+        ...,
+        help="Files or directories containing the experiment configuration",
+    ),
+    data_dir: str = typer.Option(
+        "data",
+        "--data-dir",
+        help="Directory where to save the data, caches, results and models",
+    ),
+    skip_carbon: bool = typer.Option(
+        False,
+        "-sk",
+        "--skip-carbon",
+        help="If carbon monitoring should be skipped.",
+    ),
+) -> None:
     """
-    (d) Downloads the data.
+    (r) Runs the experiment(s).
     """
-    data.read_data(data_dir=utils.paths.data_dir)
+    data_dir_ = Path(data_dir).expanduser().absolute()
+    for config_ in _expand_paths(configs):
+        config = experiment.read_config(config_)
+        experiment.save_config(config, config_)
+        experiment.run_experiment(config, data_dir_, skip_carbon=skip_carbon)
+
+
+def _expand_paths(paths: list[str]) -> list[Path]:
+    paths_ = list(
+        set(map(Path, itertools.chain(*(glob.glob(path) for path in paths))))
+        | {Path(path) for path in paths if "*" not in path}
+    )
+    return sorted(
+        [
+            *[p for p in paths_ if not p.is_dir()],
+            *itertools.chain(*(p.glob("**/*.yml") for p in paths_)),
+        ]
+    )
