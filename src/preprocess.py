@@ -46,7 +46,7 @@ class Preprocess:
         data_dir: Path,
         prev_hash: str,
     ) -> None:
-        self._hash = f"{prev_hash}{config.hash}"
+        self._hash = f"{prev_hash}_{config.hash}"
         self._data_dir = data_dir / "preprocess" / self._hash
         self._data_dir.mkdir(exist_ok=True, parents=True)
 

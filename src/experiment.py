@@ -8,6 +8,7 @@ import ruamel.yaml
 from src import utils
 from src.utils.print import done_print, load_print
 
+from . import analysis as analysis_
 from . import data as data_
 from . import model as model_
 from . import preprocess as preprocess_
@@ -24,6 +25,7 @@ class Config(pydantic.BaseModel):
     data: data_.Config = data_.Config()
     preprocess: preprocess_.Config = preprocess_.Config()
     model: pydantic.SerializeAsAny[model_.Config] = model_.parse_config()
+    analysis: analysis_.Config = analysis_.Config()
 
     _hash_config = utils.validators.hash_config()
 
@@ -98,7 +100,18 @@ def run_experiment(
         config.model,
         (train_inputs, train_labels),
         data_dir=data_dir,
-        prev_hash=f"{config.data.hash}{config.preprocess.hash}",
+        prev_hash=f"{config.data.hash}_{config.preprocess.hash}",
+        echo=echo,
+        echo_indent=2,
+    )
+
+    analysis_.analyse_model(
+        config.analysis,
+        model,
+        preprocess,
+        (train_inputs, train_labels),
+        (test_inputs, test_labels),
+        data_dir=experiment_dir,
         echo=echo,
         echo_indent=2,
     )
@@ -118,4 +131,5 @@ def _add_comments(config: Config) -> ruamel.yaml.CommentedMap:
     config_["data"] = data_.add_comments(config.data)
     config_["preprocess"] = preprocess_.add_comments(config.preprocess)
     config_["model"] = model_.add_comments(config.model)
+    config_["analysis"] = analysis_.add_comments(config.analysis)
     return config_
