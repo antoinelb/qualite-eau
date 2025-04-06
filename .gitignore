@@ -7,9 +7,10 @@
 .pytest_cache/
 .ruff_cache/
 .venv
-/data
 /_data
+/data
 __pycache__/
+codemcp.toml
 iframe_figures
 logs
 tags
