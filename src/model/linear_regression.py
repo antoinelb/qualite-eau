@@ -45,7 +45,7 @@ class Model(BaseModel):
     ) -> np.ndarray | pl.DataFrame:
         if isinstance(inputs, np.ndarray):
             inputs = pl.DataFrame(inputs, schema=self._feature_names)
-        predictions = np.concatenate(
+        predictions = np.column_stack(
             [
                 model.predict(inputs.drop(label, strict=False).to_numpy())
                 for label, model in self._models.items()
