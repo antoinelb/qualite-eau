@@ -7,7 +7,7 @@ import typer  # noqa
 
 from src.utils.print import done_print  # noqa
 
-from . import experiment  # noqa
+from . import dashboard, experiment  # noqa
 
 print("\r\033[1m\033[92m[+]\033[0m Imported modules.".ljust(80))
 
@@ -36,6 +36,8 @@ def _init_cli() -> typer.Typer:
     cli.command("c", hidden=True)(_create_or_update)
     cli.command("run")(_run)
     cli.command("r", hidden=True)(_run)
+    cli.command("dashboard")(_run_dashboard)
+    cli.command("d", hidden=True)(_run_dashboard)
     return cli
 
 
@@ -102,3 +104,10 @@ def _expand_paths(paths: list[str]) -> list[Path]:
             *itertools.chain(*(p.glob("**/*.yml") for p in paths_)),
         ]
     )
+
+
+def _run_dashboard() -> None:
+    """
+    (d) Runs the dashboard
+    """
+    dashboard.run_server()

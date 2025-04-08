@@ -1,5 +1,5 @@
 experiment: dev  # name of the experiment
-hash: 36bec541 # hash of the config (automatically modified)
+hash: 6aecee81 # hash of the config (automatically modified)
 data:
   weather:
     needed_features:  # features needed under a certain missing threshold for the weather station to be considered
@@ -51,7 +51,9 @@ model:
   seed: 52359 # random seed to use (set to 0 to have new seed)
   hash: 1d12f9d4 # hash of the config (automatically modified)
 analysis:
-  hash: b658f983  # hash of the config (automatically modified)
+  hash: 26b5a9c6  # hash of the config (automatically modified)
   metrics: # list of metrics to compute (rmse, mae)
   - rmse
-  split_by: [] # list of features to compute metrics by in addition to global metrics (station, year, month)
+  - mae
+  split_by: # list of features to compute metrics by in addition to global metrics (station, year, month)
+  - station

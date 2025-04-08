@@ -88,7 +88,6 @@ def run_experiment(
         prev_hash=config.data.hash,
     )
     train_inputs, train_labels = preprocess(train_data, cache_name="train")
-    test_inputs, test_labels = preprocess(test_data, cache_name="test")
     done_print(
         "Ran preprocessing pipeline.",
         echo=echo,
@@ -109,8 +108,8 @@ def run_experiment(
         config.analysis,
         model,
         preprocess,
-        (train_inputs, train_labels),
-        (test_inputs, test_labels),
+        train_data,
+        test_data,
         data_dir=experiment_dir,
         echo=echo,
         echo_indent=2,
