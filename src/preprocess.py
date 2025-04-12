@@ -267,6 +267,7 @@ def _normalise(data: pl.DataFrame, *, params: pl.DataFrame) -> pl.DataFrame:
             and col.replace("_global_mean", "") in data.columns
         }
     )
+    other_features = ["station_id", "date", "jour_cos", "jour_sin"]
     if by:
         return (
             data.with_columns(pl.col("date").dt.month().alias("month"))
@@ -285,7 +286,7 @@ def _normalise(data: pl.DataFrame, *, params: pl.DataFrame) -> pl.DataFrame:
                     for col in features
                 ]
             )
-            .select(*by, *features)
+            .select(*other_features, *by, *features)
             .drop("month", strict=False)
         )
     else:
@@ -298,7 +299,7 @@ def _normalise(data: pl.DataFrame, *, params: pl.DataFrame) -> pl.DataFrame:
                     for col in features
                 ]
             )
-            .select(features)
+            .select(*other_features, *features)
         )
 
 

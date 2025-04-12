@@ -29,6 +29,7 @@ class Model(BaseModel):
         self._label_names: list[str] = []
 
     def train(self, inputs: pl.DataFrame, labels: pl.DataFrame) -> Self:
+        inputs = inputs.drop("station_id", "date", strict=False)
         self._feature_names = inputs.columns
         self._label_names = labels.columns
         for label in labels.columns:
@@ -45,6 +46,7 @@ class Model(BaseModel):
     ) -> np.ndarray | pl.DataFrame:
         if isinstance(inputs, np.ndarray):
             inputs = pl.DataFrame(inputs, schema=self._feature_names)
+        inputs = inputs.drop("station_id", "date", strict=False)
         predictions = np.column_stack(
             [
                 model.predict(inputs.drop(label, strict=False).to_numpy())

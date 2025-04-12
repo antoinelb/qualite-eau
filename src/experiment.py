@@ -27,6 +27,7 @@ class Config(pydantic.BaseModel):
     model: pydantic.SerializeAsAny[model_.Config] = model_.parse_config()
     analysis: analysis_.Config = analysis_.Config()
 
+    _parse_model = utils.validators.parse_config("model", model_.parse_config)
     _hash_config = utils.validators.hash_config()
 
 
