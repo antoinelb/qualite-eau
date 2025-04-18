@@ -1,7 +1,7 @@
 import { create } from "./utils.js";
 
-import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
-import "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+import "/static/assets/leaflet.js";
+import "/static/assets/d3.v7.min.js";
 
 /*********/
 /* model */

@@ -72,3 +72,7 @@ export function clear(node) {
     node.removeChild(child);
   });
 }
+
+export function round(n, d) {
+  return Math.round(n * 10 ** d) / 10 ** d;
+}

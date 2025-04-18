@@ -7,6 +7,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse as _JSONResponse
 from starlette.responses import PlainTextResponse, Response
 
+from src import utils
+
 
 async def get_json_params(
     req: Request,
@@ -25,7 +27,9 @@ async def get_json_params(
         args_ = {arg: data[arg] for arg in args}
         opt_args_ = {arg: data[arg] for arg in opt_args if arg in data}
     except KeyError:
-        return PlainTextResponse("There are missing parameters.", status_code=400)
+        return PlainTextResponse(
+            "There are missing parameters.", status_code=400
+        )
     return {**args_, **opt_args_}
 
 
@@ -41,10 +45,14 @@ async def get_query_string_params(
     try:
         args_ = {arg: req.query_params[arg] for arg in args}
         opt_args_ = {
-            arg: req.query_params[arg] for arg in opt_args if arg in req.query_params
+            arg: req.query_params[arg]
+            for arg in opt_args
+            if arg in req.query_params
         }
     except KeyError:
-        return PlainTextResponse("There are missing parameters.", status_code=400)
+        return PlainTextResponse(
+            "There are missing parameters.", status_code=400
+        )
     return {**args_, **opt_args_}
 
 
@@ -60,10 +68,14 @@ async def get_path_params(
     try:
         args_ = {arg: req.path_params[arg] for arg in args}
         opt_args_ = {
-            arg: req.path_params[arg] for arg in opt_args if arg in req.path_params
+            arg: req.path_params[arg]
+            for arg in opt_args
+            if arg in req.path_params
         }
     except KeyError:
-        return PlainTextResponse("There are missing parameters.", status_code=400)
+        return PlainTextResponse(
+            "There are missing parameters.", status_code=400
+        )
     return {**args_, **opt_args_}
 
 
@@ -78,7 +90,9 @@ async def get_headers(
         opt_args = []
     try:
         args_ = {arg: req.headers[arg] for arg in args}
-        opt_args_ = {arg: req.headers[arg] for arg in opt_args if arg in req.headers}
+        opt_args_ = {
+            arg: req.headers[arg] for arg in opt_args if arg in req.headers
+        }
     except KeyError:
         return PlainTextResponse("There are missing headers.", status_code=400)
     return {**args_, **opt_args_}
@@ -91,7 +105,9 @@ def with_json_params(
     def decorator(
         fct: Callable[..., Awaitable[Response]],
     ) -> Callable[..., Awaitable[Response]]:
-        async def wrapper(req: Request, *args_: Any, **kwargs_: Any) -> Response:
+        async def wrapper(
+            req: Request, *args_: Any, **kwargs_: Any
+        ) -> Response:
             params = await get_json_params(
                 req,
                 args=[args] if isinstance(args, str) else args,
@@ -99,7 +115,9 @@ def with_json_params(
             )
             if isinstance(params, Response):
                 return params
-            params = {arg.replace("-", "_"): val for arg, val in params.items()}
+            params = {
+                arg.replace("-", "_"): val for arg, val in params.items()
+            }
             return await fct(req, *args_, **kwargs_, **params)
 
         return wrapper
@@ -114,7 +132,9 @@ def with_query_string_params(
     def decorator(
         fct: Callable[..., Awaitable[Response]],
     ) -> Callable[..., Awaitable[Response]]:
-        async def wrapper(req: Request, *args_: Any, **kwargs_: Any) -> Response:
+        async def wrapper(
+            req: Request, *args_: Any, **kwargs_: Any
+        ) -> Response:
             params = await get_query_string_params(
                 req,
                 args=[args] if isinstance(args, str) else args,
@@ -122,7 +142,9 @@ def with_query_string_params(
             )
             if isinstance(params, Response):
                 return params
-            params = {arg.replace("-", "_"): val for arg, val in params.items()}
+            params = {
+                arg.replace("-", "_"): val for arg, val in params.items()
+            }
             return await fct(req, *args_, **kwargs_, **params)
 
         return wrapper
@@ -137,7 +159,9 @@ def with_path_params(
     def decorator(
         fct: Callable[..., Awaitable[Response]],
     ) -> Callable[..., Awaitable[Response]]:
-        async def wrapper(req: Request, *args_: Any, **kwargs_: Any) -> Response:
+        async def wrapper(
+            req: Request, *args_: Any, **kwargs_: Any
+        ) -> Response:
             params = await get_path_params(
                 req,
                 args=[args] if isinstance(args, str) else args,
@@ -145,7 +169,9 @@ def with_path_params(
             )
             if isinstance(params, Response):
                 return params
-            params = {arg.replace("-", "_"): val for arg, val in params.items()}
+            params = {
+                arg.replace("-", "_"): val for arg, val in params.items()
+            }
             return await fct(req, *args_, **kwargs_, **params)
 
         return wrapper
@@ -160,7 +186,9 @@ def with_headers(
     def decorator(
         fct: Callable[..., Awaitable[Response]],
     ) -> Callable[..., Awaitable[Response]]:
-        async def wrapper(req: Request, *args_: Any, **kwargs_: Any) -> Response:
+        async def wrapper(
+            req: Request, *args_: Any, **kwargs_: Any
+        ) -> Response:
             params = await get_headers(
                 req,
                 args=[args] if isinstance(args, str) else args,
@@ -168,7 +196,9 @@ def with_headers(
             )
             if isinstance(params, Response):
                 return params
-            params = {arg.replace("-", "_"): val for arg, val in params.items()}
+            params = {
+                arg.replace("-", "_"): val for arg, val in params.items()
+            }
             return await fct(req, *args_, **kwargs_, **params)
 
         return wrapper
@@ -194,6 +224,14 @@ def convert_for_json(data: Any) -> Any:
             .timestamp()
         )
     elif isinstance(data, pl.DataFrame):
-        return [convert_for_json(d) for d in data.to_dicts()]
+        return [
+            convert_for_json(d)
+            for d in data.with_columns(
+                pl.when(pl.col(utils.data.NumericType).is_infinite())
+                .then(None)
+                .otherwise(pl.col(utils.data.NumericType))
+                .name.keep()
+            ).to_dicts()
+        ]
     else:
         return data

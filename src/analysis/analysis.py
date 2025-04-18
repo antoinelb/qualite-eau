@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import get_args
+from typing import Any, get_args
 
 import polars as pl
 import pydantic
@@ -78,3 +78,34 @@ def analyse_model(
         indent=echo_indent,
         overwrite_n_extra_lines=2,
     )
+
+
+def read_all_evaluations(
+    data_dir: Path,
+) -> list[tuple[dict[str, Any], pl.DataFrame, dict[str, pl.DataFrame]]]:
+    data_dir = data_dir / "experiments"
+    experiments = [_read_evaluation(path) for path in data_dir.glob("*/*")]
+    return experiments
+
+
+############
+# internal #
+############
+
+
+def _read_evaluation(
+    path: Path,
+) -> tuple[dict[str, Any], pl.DataFrame, dict[str, pl.DataFrame]]:
+    yaml = ruamel.yaml.YAML()
+    config = yaml.load(path / "config.yml")
+    config["name"] = path.stem
+
+    results = pl.read_csv(path / "evaluation.csv")
+    results_by = {
+        file.stem.split("_")[-1]: pl.read_csv(
+            file, infer_schema_length=100_000
+        )
+        for file in path.glob("evaluation_*.csv")
+    }
+
+    return config, results, results_by

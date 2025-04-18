@@ -3,6 +3,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import BaseRoute, Route
 
+from src import utils
+from src.analysis import read_all_evaluations
 from src.experiment import Config
 
 from .utils import JSONResponse, with_query_string_params
@@ -32,15 +34,17 @@ def get_routes(config: Config) -> list[BaseRoute]:
 ############
 
 
-@with_query_string_params(args=["station"])
-async def _get_performance_data(_: Request, station: str) -> Response:
-    data = pl.DataFrame(
+async def _get_performance_data(_: Request) -> Response:
+    experiments = read_all_evaluations(data_dir=utils.paths.data_dir)
+    data = [
         {
-            "model": ["linear_regression", "mean", "last"],
-            "rmse": [0.5, 0.4, 0.3],
-            "station_rmse": [0.6, 0.5, 0.4],
+            "config": config["name"],
+            "model": config["model"]["type"],
+            "global": results,
+            "by": results_by,
         }
-    )
+        for config, results, results_by in experiments
+    ]
     return JSONResponse(data)
 
 

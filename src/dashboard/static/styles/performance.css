@@ -18,6 +18,68 @@
     }
   }
 
+  & #performance__label {
+    background: none;
+    box-shadow: none;
+    color: mediumorchid;
+    font-size: 1.3rem;
+    font-weight: bold;
+    height: auto;
+    margin: 0 auto 0.5em auto;
+    padding: 0;
+  }
+
+  & #performance__labels {
+    background: hsl(var(--bg));
+    border: 0.1em solid hsl(var(--theme));
+    border-radius: 0.5em;
+    box-shadow: 0 0.5em 1em 0.25 em hsla(var(--theme), 0.25);
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: max-content 1fr;
+    height: auto;
+    left: 10%;
+    padding: 1em;
+    position: absolute;
+    top: 0;
+    transform: scale(1);
+    transform-origin: top center;
+    transition: transform 150ms;
+    width: calc(80% - 2em);
+
+    &[hidden] {
+      transform: scale(0);
+    }
+
+    & h2 {
+      grid-row: 1;
+      margin: 0;
+      text-align: center;
+      width: 100%;
+    }
+
+    & div {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0.5em;
+      grid-row: 2;
+
+      & button {
+        background: none;
+        box-shadow: none;
+        font-size: 1rem;
+        height: auto;
+        padding: 0;
+
+        &:hover,
+        &.selected {
+          color: mediumorchid;
+        }
+      }
+    }
+  }
+
   & table {
     border-collapse: collapse;
     table-layout: fixed;
