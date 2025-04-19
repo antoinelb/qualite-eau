@@ -10,14 +10,23 @@ from src.model import Model
 from src.preprocess import Preprocess
 from src.utils.print import done_print, load_print
 
-from .evaluation import METRIC, SPLIT_BY, evaluate
+from .evaluation import (
+    METRIC,
+    SPLIT_BY,
+    compute_local_feature_importance,
+    evaluate,
+)
 
 
 class Config(pydantic.BaseModel):
     hash: str = ""
+    seed: int = 0
     metrics: list[METRIC] = ["rmse"]
     split_by: list[SPLIT_BY] = []
+    shap_n_samples: int = 200
+    shap_n_means: int = 10
 
+    _set_seed = utils.validators.set_seed_if_missing("seed")
     _hash_config = utils.validators.hash_config()
 
 
@@ -32,6 +41,9 @@ def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
         "hash of the config (automatically modified)", "hash"
     )
     config_.yaml_add_eol_comment(
+        "random seed to use (set to 0 to have new seed)", "seed"
+    )
+    config_.yaml_add_eol_comment(
         f"list of metrics to compute ({', '.join(get_args(METRIC))})",
         "metrics",
     )
@@ -39,6 +51,14 @@ def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
         "list of features to compute metrics by in addition to "
         + f"global metrics ({', '.join(get_args(SPLIT_BY))})",
         "split_by",
+    )
+    config_.yaml_add_eol_comment(
+        "for how many rows to compute shap values",
+        "shap_n_samples",
+    )
+    config_.yaml_add_eol_comment(
+        "how to split the training space when computing shap values",
+        "shap_n_means",
     )
     return config_
 
@@ -68,6 +88,18 @@ def analyse_model(
         split_by=config.split_by,
         data_dir=data_dir,
         skip_cache=skip_cache,
+        echo=echo,
+        echo_indent=echo_indent + 2,
+    )
+    compute_local_feature_importance(
+        model,
+        preprocess,
+        train_data,
+        test_data,
+        data_dir=data_dir,
+        n_samples=config.shap_n_samples,
+        n_means=config.shap_n_means,
+        seed=config.seed,
         echo=echo,
         echo_indent=echo_indent + 2,
     )

@@ -1,11 +1,14 @@
+import functools
 from pathlib import Path
 from typing import Literal, cast
 
+import numpy as np
 import polars as pl
+import shap
 
-from src.model import Model
+from src.model import Model, last, mean
 from src.preprocess import Preprocess
-from src.utils.print import done_print, load_print
+from src.utils.print import done_print, load_print, load_progress
 
 #########
 # types #
@@ -91,6 +94,55 @@ def evaluate(
 
     else:
         return pl.read_csv(paths[0])
+
+
+def compute_local_feature_importance(
+    model: Model,
+    preprocess: Preprocess,
+    train_data: pl.DataFrame,
+    test_data: pl.DataFrame,
+    *,
+    data_dir: Path,
+    n_samples: int = 200,
+    n_means: int = 10,
+    seed: int = 0,
+    echo: bool = True,
+    echo_indent: int = 0,
+) -> pl.DataFrame:
+    if isinstance(model, (last.Model, mean.Model)):
+        raise TypeError(
+            "L'importance des variables ne peut être calculé pour les modèles last et mean."
+        )
+
+    path = data_dir / "shap_values.csv"
+
+    if path.exists():
+        return pl.read_csv(path)
+    else:
+        train_inputs_, train_labels = preprocess(train_data)
+        test_inputs, _ = preprocess(test_data.sample(n=n_samples, seed=seed))
+        train_inputs = shap.kmeans(
+            train_inputs_.drop("station_id", "date").to_numpy(), n_means
+        ).data
+
+        importance_ = [
+            _compute_local_feature_importance_for_label(
+                label, model, preprocess, train_inputs, test_inputs
+            )
+            for label in load_progress(
+                train_labels.columns,
+                "Computing local feature importance...",
+                echo=echo,
+                indent=echo_indent,
+            )
+        ]
+        importance = pl.concat([
+            importance_[0],
+            *[i.drop("station_id","date","feature") for i in importance_[1:]]
+        ], how="horizontal")
+        importance.write_csv(path)
+        done_print("Computed local feature importance.")
+        return importance
 
 
 ############
@@ -204,3 +256,41 @@ def _rmse(diff: pl.Expr) -> pl.Expr:
 
 def _mae(diff: pl.Expr) -> pl.Expr:
     return diff.abs().mean()
+
+
+def _compute_local_feature_importance_for_label(
+    label: str,
+    model: Model,
+    preprocess: Preprocess,
+    train_inputs: np.ndarray,
+    test_inputs: pl.DataFrame,
+) -> pl.DataFrame:
+    explainer = shap.KernelExplainer(
+        functools.partial(model.predict, label=label), train_inputs
+    )
+    shap_values = explainer.shap_values(
+        test_inputs.drop("station_id", "date").to_numpy(),
+        nsamples=500,
+        silent=True,
+    )
+
+    importance = pl.concat(
+        [
+            test_inputs.select("station_id", "date"),
+            pl.DataFrame(
+                shap_values,
+                schema=test_inputs.drop("station_id", "date").columns,
+            ),
+        ],
+        how="horizontal",
+    ).unpivot(
+        index=["station_id", "date"],
+        variable_name="feature",
+        value_name=f"{label}_importance",
+    )
+
+    return test_inputs.unpivot(
+        index=["station_id", "date"],
+        variable_name="feature",
+        value_name=f"{label}_value",
+    ).join(importance, on=["station_id", "date", "feature"])

@@ -33,7 +33,11 @@ class Model:
         raise NotImplementedError()
 
     def predict(
-        self, inputs: pl.DataFrame | np.ndarray, *, as_dataframe: bool = False
+        self,
+        inputs: pl.DataFrame | np.ndarray,
+        *,
+        as_dataframe: bool = False,
+        label: str | None = None,
     ) -> np.ndarray | pl.DataFrame:
         raise NotImplementedError()
 

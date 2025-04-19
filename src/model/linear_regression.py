@@ -42,19 +42,31 @@ class Model(BaseModel):
         return self
 
     def predict(
-        self, inputs: pl.DataFrame | np.ndarray, *, as_dataframe: bool = False
+        self,
+        inputs: pl.DataFrame | np.ndarray,
+        *,
+        as_dataframe: bool = False,
+        label: str | None = None,
     ) -> np.ndarray | pl.DataFrame:
         if isinstance(inputs, np.ndarray):
             inputs = pl.DataFrame(inputs, schema=self._feature_names)
         inputs = inputs.drop("station_id", "date", strict=False)
-        predictions = np.column_stack(
-            [
-                model.predict(inputs.drop(label, strict=False).to_numpy())
-                for label, model in self._models.items()
-            ]
-        )
+        if label is None:
+            predictions = np.column_stack(
+                [
+                    model.predict(inputs.drop(label_, strict=False).to_numpy())
+                    for label_, model in self._models.items()
+                ]
+            )
+            label_names = self._label_names
+        else:
+            predictions = self._models[label].predict(
+                inputs.drop(label, strict=False).to_numpy()
+            )
+            label_names = [label]
+
         if as_dataframe:
-            return pl.DataFrame(predictions, schema=self._label_names)
+            return pl.DataFrame(predictions, schema=label_names)
         else:
             return predictions
 
@@ -81,7 +93,7 @@ class Model(BaseModel):
             self._label_names = [name.strip() for name in f]
         for label in self._label_names:
             label = label.replace("/", "_")
-            self._models[label] = joblib.load(
+            self._models[label.replace("_", "/")] = joblib.load(
                 data_dir / f"model_{label}.joblib"
             )
         return self
