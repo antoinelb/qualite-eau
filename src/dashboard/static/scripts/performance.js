@@ -46,6 +46,8 @@ export async function update(model, msg, dispatch) {
       return { ...model, labelSelectionOpen: true };
     case "CloseSelection":
       return { ...model, labelSelectionOpen: false };
+    case "ChangeLabel":
+      return { ...model, currentLabel: msg.data, labelSelectionOpen: false };
     default:
       return model;
   }
@@ -142,6 +144,7 @@ export async function view(model, dispatch) {
 }
 
 function labelsView(model, dispatch) {
+  const button = document.getElementById("performance__label");
   const container = document.getElementById("performance__labels");
   const div = container.querySelector("#performance__labels div");
   clear(div);
@@ -151,6 +154,7 @@ function labelsView(model, dispatch) {
     container.setAttribute("hidden", true);
   }
   if (model.data) {
+    button.textContent = model.currentLabel;
     const labels = [...new Set(model.data[0].global.map((row) => row.feature))];
     labels.forEach((label) =>
       div.appendChild(
@@ -180,7 +184,6 @@ function tableView(model, dispatch) {
   document.getElementById("performance__station").textContent =
     model.currentStation;
 
-  console.log(model);
   clear(body);
   if (model.data) {
     model.data.forEach((row) => {

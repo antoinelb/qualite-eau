@@ -120,6 +120,20 @@ def read_all_evaluations(
     return experiments
 
 
+def read_all_feature_importance(
+    data_dir: Path,
+) -> list[tuple[dict[str, Any], pl.DataFrame]]:
+    data_dir = data_dir / "experiments"
+    importance = [
+        _read_feature_importance(path) for path in data_dir.glob("*/*")
+    ]
+    return [
+        (config, importance_)
+        for config, importance_ in importance
+        if importance_ is not None
+    ]
+
+
 ############
 # internal #
 ############
@@ -141,3 +155,18 @@ def _read_evaluation(
     }
 
     return config, results, results_by
+
+
+def _read_feature_importance(
+    path: Path,
+) -> tuple[dict[str, Any], pl.DataFrame | None]:
+    yaml = ruamel.yaml.YAML()
+    config = yaml.load(path / "config.yml")
+    config["name"] = path.stem
+
+    if (path / "shap_values.csv").exists():
+        importance = pl.read_csv(path / "shap_values.csv")
+    else:
+        importance = None
+
+    return config, importance

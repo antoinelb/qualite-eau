@@ -1,13 +1,12 @@
-import polars as pl
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import BaseRoute, Route
 
 from src import utils
-from src.analysis import read_all_evaluations
+from src.analysis import read_all_evaluations, read_all_feature_importance
 from src.experiment import Config
 
-from .utils import JSONResponse, with_query_string_params
+from .utils import JSONResponse
 
 ############
 # external #
@@ -48,13 +47,14 @@ async def _get_performance_data(_: Request) -> Response:
     return JSONResponse(data)
 
 
-@with_query_string_params(args=["model"])
-async def _get_explainability_data(_: Request, model: str) -> Response:
-    data = pl.DataFrame(
+async def _get_explainability_data(_: Request) -> Response:
+    importance = read_all_feature_importance(data_dir=utils.paths.data_dir)
+    data = [
         {
-            "feature": ["a", "b", "c"],
-            "importance": [1, -2, 3],
-            "value": [-1, 1, -1],
+            "config": config["name"],
+            "model": config["model"]["type"],
+            "importance": importance_,
         }
-    )
+        for config, importance_ in importance
+    ]
     return JSONResponse(data)
