@@ -98,6 +98,20 @@ class Model(BaseModel):
             )
         return self
 
+    def get_feature_importance(self) -> pl.DataFrame:
+        return pl.concat(
+            [
+                pl.DataFrame(
+                    {
+                        "feature": self._feature_names,
+                        "importance": model.coef_,
+                        "label": [label] * len(self._feature_names),
+                    }
+                )
+                for label, model in self._models.items()
+            ]
+        )
+
 
 ############
 # external #

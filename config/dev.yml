@@ -1,5 +1,5 @@
 experiment: dev  # name of the experiment
-hash: e308ffbd # hash of the config (automatically modified)
+hash: 5deb865c # hash of the config (automatically modified)
 data:
   weather:
     needed_features:  # features needed under a certain missing threshold for the weather station to be considered
@@ -47,9 +47,9 @@ preprocess:
   use_current_features: false # if the features at the same timestep as the label should be used to predict it
   hash: 6d346991  # hash of the config (automatically modified)
 model:
-  type: linear_regression  # type of model (mean, last, linear_regression)
+  type: xgboost  # type of model (mean, last, xgboost, linear_regression)
   seed: 52359 # random seed to use (set to 0 to have new seed)
-  hash: 1d12f9d4 # hash of the config (automatically modified)
+  hash: a26c0e94 # hash of the config (automatically modified)
 analysis:
   hash: d0d72d0f  # hash of the config (automatically modified)
   seed: 28475 # random seed to use (set to 0 to have new seed)
