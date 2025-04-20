@@ -71,15 +71,16 @@ def analyse_model(
     test_data: pl.DataFrame,
     *,
     data_dir: Path,
+    run_explainability: bool = False,
     skip_cache: bool = False,
     echo: bool = True,
     echo_indent: int = 0,
-) -> None:
+) -> pl.DataFrame:
     load_print(
         "Running analysis pipeline...", echo=echo, indent=echo_indent, end="\n"
     )
 
-    evaluate(
+    evaluation = evaluate(
         model,
         preprocess,
         train_data,
@@ -91,18 +92,19 @@ def analyse_model(
         echo=echo,
         echo_indent=echo_indent + 2,
     )
-    compute_local_feature_importance(
-        model,
-        preprocess,
-        train_data,
-        test_data,
-        data_dir=data_dir,
-        n_samples=config.shap_n_samples,
-        n_means=config.shap_n_means,
-        seed=config.seed,
-        echo=echo,
-        echo_indent=echo_indent + 2,
-    )
+    if run_explainability:
+        compute_local_feature_importance(
+            model,
+            preprocess,
+            train_data,
+            test_data,
+            data_dir=data_dir,
+            n_samples=config.shap_n_samples,
+            n_means=config.shap_n_means,
+            seed=config.seed,
+            echo=echo,
+            echo_indent=echo_indent + 2,
+        )
 
     done_print(
         "Ran analysis pipeline.",
@@ -110,6 +112,8 @@ def analyse_model(
         indent=echo_indent,
         overwrite_n_extra_lines=2,
     )
+
+    return evaluation
 
 
 def read_all_evaluations(

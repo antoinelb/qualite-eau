@@ -76,12 +76,6 @@ def _run(
         "--data-dir",
         help="Directory where to save the data, caches, results and models",
     ),
-    skip_carbon: bool = typer.Option(
-        False,
-        "-sk",
-        "--skip-carbon",
-        help="If carbon monitoring should be skipped.",
-    ),
 ) -> None:
     """
     (r) Runs the experiment(s).
@@ -90,7 +84,7 @@ def _run(
     for config_ in _expand_paths(configs):
         config = experiment.read_config(config_)
         experiment.save_config(config, config_)
-        experiment.run_experiment(config, data_dir_, skip_carbon=skip_carbon)
+        experiment.run_experiment(config, data_dir_)
 
 
 def _expand_paths(paths: list[str]) -> list[Path]:

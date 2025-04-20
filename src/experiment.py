@@ -57,14 +57,20 @@ def run_experiment(
     config: Config,
     data_dir: Path,
     *,
-    skip_carbon: bool = False,
+    run_explainability: bool = False,
     echo: bool = True,
-) -> None:
-    print(
-        f"\033[1m\033[95m[-] Running experiment {config.name}\033[0m".ljust(
-            shutil.get_terminal_size().columns
+) -> tuple[
+    tuple[pl.DataFrame, pl.DataFrame],
+    preprocess_.Preprocess,
+    model_.Model,
+    pl.DataFrame,
+]:
+    if echo:
+        print(
+            f"\033[1m\033[95m[-] Running experiment {config.name}\033[0m".ljust(
+                shutil.get_terminal_size().columns
+            )
         )
-    )
 
     experiment_dir = (
         data_dir
@@ -105,16 +111,19 @@ def run_experiment(
         echo_indent=2,
     )
 
-    analysis_.analyse_model(
+    evaluation = analysis_.analyse_model(
         config.analysis,
         model,
         preprocess,
         train_data,
         test_data,
         data_dir=experiment_dir,
+        run_explainability=run_explainability,
         echo=echo,
         echo_indent=2,
     )
+
+    return (train_data, test_data), preprocess, model, evaluation
 
 
 ############
