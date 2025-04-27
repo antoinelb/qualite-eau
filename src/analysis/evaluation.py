@@ -34,7 +34,7 @@ def evaluate(
     skip_cache: bool = False,
     echo: bool = True,
     echo_indent: int = 0,
-) -> pl.DataFrame:
+) -> tuple[pl.DataFrame, bool]:
     paths = [
         data_dir / "evaluation.csv",
         *[data_dir / f"evaluation_{by}.csv" for by in split_by],
@@ -49,6 +49,7 @@ def evaluate(
                     train_data,
                     metrics=metrics,
                     split_by=None,
+                    is_test=False,
                 ).with_columns(
                     pl.lit("train").alias("dataset"),
                 ),
@@ -58,6 +59,7 @@ def evaluate(
                     test_data,
                     metrics=metrics,
                     split_by=None,
+                    is_test=True,
                 ).with_columns(
                     pl.lit("test").alias("dataset"),
                 ),
@@ -73,6 +75,7 @@ def evaluate(
                         train_data,
                         metrics=metrics,
                         split_by=by,
+                        is_test=False,
                     ).with_columns(
                         pl.lit("train").alias("dataset"),
                     ),
@@ -82,6 +85,7 @@ def evaluate(
                         test_data,
                         metrics=metrics,
                         split_by=by,
+                        is_test=True,
                     ).with_columns(
                         pl.lit("test").alias("dataset"),
                     ),
@@ -90,10 +94,10 @@ def evaluate(
             by_results.write_csv(path)
 
         done_print("Evaluated model...", echo=echo, indent=echo_indent)
-        return results
+        return results, False
 
     else:
-        return pl.read_csv(paths[0])
+        return pl.read_csv(paths[0]), True
 
 
 def compute_local_feature_importance(
@@ -119,8 +123,10 @@ def compute_local_feature_importance(
     if path.exists():
         return pl.read_csv(path)
     else:
-        train_inputs_, train_labels = preprocess(train_data)
-        test_inputs, _ = preprocess(test_data.sample(n=n_samples, seed=seed))
+        train_inputs_, train_labels = preprocess(train_data, is_test=False)
+        test_inputs, _ = preprocess(
+            test_data.sample(n=n_samples, seed=seed), is_test=True
+        )
         train_inputs = shap.kmeans(
             train_inputs_.drop("station_id", "date").to_numpy(), n_means
         ).data
@@ -136,10 +142,16 @@ def compute_local_feature_importance(
                 indent=echo_indent,
             )
         ]
-        importance = pl.concat([
-            importance_[0],
-            *[i.drop("station_id","date","feature") for i in importance_[1:]]
-        ], how="horizontal")
+        importance = pl.concat(
+            [
+                importance_[0],
+                *[
+                    i.drop("station_id", "date", "feature")
+                    for i in importance_[1:]
+                ],
+            ],
+            how="horizontal",
+        )
         importance.write_csv(path)
         done_print("Computed local feature importance.")
         return importance
@@ -157,8 +169,11 @@ def _evaluate(
     *,
     metrics: list[METRIC],
     split_by: SPLIT_BY | None,
+    is_test: bool,
 ) -> pl.DataFrame:
-    inputs, labels_norm = preprocess(data)
+    inputs, labels_norm = preprocess(
+        data, cache_name="test" if is_test else "train", is_test=is_test
+    )
     labels_norm = pl.concat(
         [data.select("station_id", "date"), labels_norm], how="horizontal"
     )

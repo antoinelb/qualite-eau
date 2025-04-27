@@ -1,5 +1,5 @@
 experiment: dev  # name of the experiment
-hash: 15e961ef # hash of the config (automatically modified)
+hash: 4cc09088 # hash of the config (automatically modified)
 data:
   weather:
     needed_features:  # features needed under a certain missing threshold for the weather station to be considered
@@ -45,13 +45,12 @@ preprocess:
   null_strategy: previous # strategy to input remaining null values (previous to use previous non null value, mean_`n` to use the mean of the previous n values, median_`n` to use the median of the previous n values)
   normalise_by: # feature on which to normalise (null, month, station, station_month)
   use_current_features: false # if the features at the same timestep as the label should be used to predict it
-  hash: 6d346991  # hash of the config (automatically modified)
+  max_extreme_value: null
+  hash: 9c4617b5  # hash of the config (automatically modified)
 model:
-  type: mean  # type of model (mean, last, linear_regression)
+  type: linear_regression  # type of model (mean, last, xgboost, linear_regression)
   seed: 52359 # random seed to use (set to 0 to have new seed)
-  hash: ac0e1949 # hash of the config (automatically modified)
-  by:  # on which features to group by the means
-  - station
+  hash: 1d12f9d4 # hash of the config (automatically modified)
 analysis:
   hash: d0d72d0f  # hash of the config (automatically modified)
   seed: 28475 # random seed to use (set to 0 to have new seed)

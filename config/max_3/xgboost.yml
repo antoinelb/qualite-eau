@@ -1,0 +1,63 @@
+experiment: dev  # name of the experiment
+hash: 5efa1153 # hash of the config (automatically modified)
+data:
+  weather:
+    needed_features:  # features needed under a certain missing threshold for the weather station to be considered
+    - max_temperature
+    - min_temperature
+    - mean_temperature
+    - total_precipitation
+    max_missing: 0.2 # maximum missing threshold for needed features for the weather station to be considered
+    lat_diff: 1.0 # added latitude on each side of Quebec to consider weather stations
+    long_diff: 2.0 # added longitude on each side of Quebec to consider weather stations
+    max_distance: 50 # maximum distance from a quality station for the weather station to be considered
+    hash: 20d59bc5 # hash of the config (automatically modified)
+  join:
+    needed_features:  # features needed to keep the row in the data
+    - ss (mg/l)
+    date_range: # tuple of start and end date in format YYYY-mm-dd
+    - '2014-01-01'
+    - '2024-12-31'
+    temporal_aggregation: # how to create flow and weather features by aggregating previous daily values for each monthly quality points. Format is `fct`_`number of days` and each element of the list is an added feature
+    - max_5
+    - mean_5
+    - min_5
+    hash: 0c03e293  # hash of the config (automatically modified)
+  split:
+    split_by: time  # if the data should be split by station or by year
+    p_test: 0.1 # proportion of the data to put in the test set
+    seed: 71812 # random seed to use (set to 0 to have new seed)
+    hash: b80d9139  # hash of the config (automatically modified)
+  hash: 89ad8b75  # hash of the config (automatically modified)
+preprocess:
+  labels:  # list of features to be considered as labels (each label will be used as a feature when predicting other labels)
+  - cf (ufc/100 ml)
+  - cod (mg/l)
+  - cond (µs/cm)
+  - nh3 (mg n/l)
+  - nox (mg n/l)
+  - ntot (mg n/l)
+  - p-t-per (mg/l)
+  - ph (ph)
+  - ss (mg/l)
+  - turb (utn)
+  max_null: 0.2 # maximum proportion of nulls to keep a feature
+  null_strategy: previous # strategy to input remaining null values (previous to use previous non null value, mean_`n` to use the mean of the previous n values, median_`n` to use the median of the previous n values)
+  normalise_by: # feature on which to normalise (null, month, station, station_month)
+  use_current_features: false # if the features at the same timestep as the label should be used to predict it
+  max_extreme_value: 3.0 # maximum number of standard deviations from the median
+  hash: 9c4617b5  # hash of the config (automatically modified)
+model:
+  type: xgboost  # type of model (mean, last, xgboost, linear_regression)
+  seed: 52359 # random seed to use (set to 0 to have new seed)
+  hash: a26c0e94 # hash of the config (automatically modified)
+analysis:
+  hash: d0d72d0f  # hash of the config (automatically modified)
+  seed: 28475 # random seed to use (set to 0 to have new seed)
+  metrics: # list of metrics to compute (rmse, mae)
+  - rmse
+  - mae
+  split_by: # list of features to compute metrics by in addition to global metrics (station, year, month)
+  - station
+  shap_n_samples: 200 # for how many rows to compute shap values
+  shap_n_means: 10 # how to split the training space when computing shap values

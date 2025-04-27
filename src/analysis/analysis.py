@@ -80,7 +80,7 @@ def analyse_model(
         "Running analysis pipeline...", echo=echo, indent=echo_indent, end="\n"
     )
 
-    evaluation = evaluate(
+    evaluation, used_cache = evaluate(
         model,
         preprocess,
         train_data,
@@ -106,12 +106,20 @@ def analyse_model(
             echo_indent=echo_indent + 2,
         )
 
-    done_print(
-        "Ran analysis pipeline.",
-        echo=echo,
-        indent=echo_indent,
-        overwrite_n_extra_lines=2,
-    )
+    if used_cache:
+        done_print(
+            "Ran analysis pipeline using cache.",
+            echo=echo,
+            indent=echo_indent,
+            overwrite_n_extra_lines=1,
+        )
+    else:
+        done_print(
+            "Ran analysis pipeline.",
+            echo=echo,
+            indent=echo_indent,
+            overwrite_n_extra_lines=2,
+        )
 
     return evaluation
 

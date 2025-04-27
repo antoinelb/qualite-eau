@@ -31,6 +31,7 @@ class Config(pydantic.BaseModel):
     null_strategy: str = "previous"
     normalise_by: Literal["month", "station", "station_month"] | None = None
     use_current_features: bool = False
+    max_extreme_value: float | None = 3.0
 
     hash: str = ""
 
@@ -54,6 +55,7 @@ class Preprocess:
         self._max_null = config.max_null
         self._null_strategy = config.null_strategy
         self._use_current_features = config.use_current_features
+        self._max_extreme_value = config.max_extreme_value
 
         data = _select_columns(data, max_null=self._max_null)
         data = _fill_null(data, null_strategy=self._null_strategy)
@@ -65,6 +67,7 @@ class Preprocess:
         self,
         data: pl.DataFrame,
         *,
+        is_test: bool,
         cache_name: str = "",
         skip_cache: bool = False,
     ) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -96,6 +99,12 @@ class Preprocess:
                     ]
                 )
             data = _normalise(data, params=self._normalise_params)
+            data = _replace_extreme_values(
+                data,
+                max_=self._max_extreme_value,
+                labels=self._labels,
+                is_test=is_test,
+            )
             if path:
                 data.write_ipc(path)
         inputs = data.drop(self._labels)
@@ -143,6 +152,10 @@ def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
     config_.yaml_add_eol_comment(
         "if the features at the same timestep as the label should be used to predict it",
         "use_current_features",
+    )
+    config_.yaml_add_eol_comment(
+        "maximum number of standard deviations from the median",
+        "max_extreme_value",
     )
     return config_
 
@@ -300,6 +313,36 @@ def _normalise(data: pl.DataFrame, *, params: pl.DataFrame) -> pl.DataFrame:
                 ]
             )
             .select(*other_features, *features)
+        )
+
+
+def _replace_extreme_values(
+    data: pl.DataFrame, *, max_: float | None, labels: list[str], is_test: bool
+) -> pl.DataFrame:
+    if max_ is None:
+        return data
+    else:
+        cols = data.select(pl.col(NumericType)).columns
+        if is_test:
+            cols = [col for col in cols if col not in labels]
+        return (
+            data.with_columns(
+                pl.col(cols).median().name.map(lambda col: f"{col}_median"),
+                pl.col(cols).std(ddof=0).name.map(lambda col: f"{col}_std"),
+            )
+            .with_columns(
+                [
+                    pl.col(col).clip(
+                        pl.col(f"{col}_median") - max_ * pl.col(f"{col}_std"),
+                        pl.col(f"{col}_median") + max_ * pl.col(f"{col}_std"),
+                    )
+                    for col in cols
+                ]
+            )
+            .drop(
+                *[f"{col}_median" for col in cols],
+                *[f"{col}_std" for col in cols],
+            )
         )
 
 

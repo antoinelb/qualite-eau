@@ -107,7 +107,12 @@ def get_model(
 
     try:
         model = model.read(data_dir, prev_hash)
-        echo_n_extra_lines = 1
+        done_print(
+            "Ran model pipeline using cache.",
+            echo=echo,
+            indent=echo_indent,
+            overwrite_n_extra_lines=1,
+        )
     except FileNotFoundError:
         train_inputs, train_labels = train_data
         load_print("Training model...", echo=echo, indent=echo_indent + 2)
@@ -116,13 +121,11 @@ def get_model(
         load_print("Saving model...", echo=echo, indent=echo_indent + 2)
         model.save(data_dir, prev_hash)
         done_print("Saved model.", echo=echo, indent=echo_indent + 2)
-        echo_n_extra_lines = 3
-
-    done_print(
-        "Ran model pipeline.",
-        echo=echo,
-        indent=echo_indent,
-        overwrite_n_extra_lines=echo_n_extra_lines,
-    )
+        done_print(
+            "Ran model pipeline.",
+            echo=echo,
+            indent=echo_indent,
+            overwrite_n_extra_lines=3,
+        )
 
     return model

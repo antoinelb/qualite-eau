@@ -62,7 +62,13 @@ def read_data(
     if cache_path.exists() and not skip_cache:
         load_print("Reading cached data...", echo=echo, indent=echo_indent)
         data = pl.read_ipc(cache_path)
-        echo_n_extra_lines = 1
+        done_print(
+            "Ran data pipeline using cache.",
+            echo=echo,
+            indent=echo_indent,
+            overwrite_n_extra_lines=1,
+        )
+        return data
 
     else:
         quality, flow, weather = _read_data(
@@ -89,16 +95,13 @@ def read_data(
             prev_hash=f"{config.weather.hash}{config.join.hash}",
         )
         data.write_ipc(cache_path)
-        echo_n_extra_lines = 6
-
-    done_print(
-        "Ran data pipeline.",
-        echo=echo,
-        indent=echo_indent,
-        overwrite_n_extra_lines=echo_n_extra_lines,
-    )
-
-    return data
+        done_print(
+            "Ran data pipeline.",
+            echo=echo,
+            indent=echo_indent,
+            overwrite_n_extra_lines=6,
+        )
+        return data
 
 
 ############
