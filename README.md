@@ -1,7 +1,57 @@
 # Prévision de la qualité de l'eau au Québec
 
+[__Usage__](#usage)
+| [__Installation__](#installation)
+| [__Données__](#données)
+| [__Modélisation__](#modélisation)
+| [__Résultats et observations__](#résultats-et-observations)
+| [__Suggestions de travaux futurs__](#suggestions-de-travaux-futurs)
+
 Le but de ce projet est de créer une base de données combinant les données publiques disponibles de qualité de l'eau, les débits des différents cours d'eau et la météo.
 Les données de qualité sont extraites de [Données Québec](https://www.donneesquebec.ca/recherche/fr/dataset/suivi-physicochimique-des-rivieres-et-du-fleuve), celles de débit de l'[Atlas hydroclimatique du Québec](https://www.cehq.gouv.qc.ca/atlas-hydroclimatique/index.htm) (par l'entremise de Données Québec) et celles de météo du [Service météorologique du Canada](https://api.weather.gc.ca/).
+
+## Usage
+
+La liste des commandes utilisables peut être consultée avec:
+
+`python -m src --help`
+
+et l'information pour une commande spécifique avec, par exemple:
+
+`python -m src run --help`
+
+Pour rouler une ou plusieurs expériences, on lance la commande `run` avec la liste des fichiers de configuration :
+
+`python -m src run config/config_1.yml config/config_2.yml`
+
+Un fichier de configuration par défaut peut être créé avec :
+
+`python -m src create config/"new_config".yml`
+
+où `"new_config"` peut être n'importe quel nom.
+Si un fichier existant est donné à cette commande, celui-ci sera simplement mis à jour avec les paramètres manquants et les valeurs de hash mises à jour (qui permettent de déterminer où enregistrer de nouveaux fichies).
+À noter que cette mise à jour est aussi faite lorsque l'expérience avec ce fichier de configuration est lancée.
+
+Finalement, un tableau de bord interactif peut aussi être lancé avec :
+
+`python -m src dashboard`
+
+Celui-ci permet de visualiser une carte des stations et d'explorer la valeur dans le temps des variables de celles-ci ainsi que les résultats des différentes expériences.
+Ce tableau de bord est une preuve de concept alors il faut s'attendre à certains bogues.
+
+## Installation
+
+Pour installer les librairies nécessaires, rouler :
+
+`pip install -e .`
+
+et pour installer jupyter pour pouvoir utiliser les notebooks :
+
+`pip install jupyter notebook`
+
+Pour le développement, `uv` est utilisé et une fois celui-ci installé avec `pip install uv`, l'environnement virtuel ainsi que les librairies de développement peuvent être installés avec :
+
+`uv sync`
 
 ## Données
 
@@ -78,14 +128,14 @@ Les modèles suivants avec les paramètres par défaut ont été testés :
 - linear\_regression : régression linéaire simple
 - xgboost : modèle d'arbres de décisions boostés obtenant en général de bonnes performances sur des données tabulaires
 
-### Résultats et observations
+## Résultats et observations
 Les résultats finaux de la preuve de concept sont disponibles dans le notebook `notebooks/1_preuve_de_concept`, mais quelques observations de ceux-ci et de l'expérimentation ressortent :
 - Le remplacement des valeurs extrêmes est nécessaire pour améliorer les résultats et éviter des modèles aberrants pour des modèles linéaires comme la régression linéaire.
 - xgboost performe le mieux en général, mais a tendance à sur-entraîner ce qui laisse à croire qu'il pourrait être régularisé et que des effets non linéaires et combinatoires existent.
 - La valeur précédente de la variable prédite est systématiquement une des plus importantes ce qui montre le caractère auto-régressif du problème et devrait inciter à essayer des approches de modélisation ou de feature engineering temporelles.
 - Relié à cette observation précédente, les modèles simples de prendre la dernière valeur ou la moyenne obtiennent des résultats comparables aux méthodes plus complexes
 
-### Suggestions de travaux futures
+## Suggestions de travaux futurs
 - Vérifier l'effet de différentes périodes d'aggrégation des données quotidiennes
 - Optimiser les hyperparamètres des modèles prévisionnels 
 - Ajouter plus de moments passés comme variables pour vérifier si l'hypothèse de Markov est valide ou pas (si la dernière observation contient toute l'information nécessaire du passé)
