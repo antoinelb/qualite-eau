@@ -8,11 +8,24 @@ import click
 
 from . import config
 
+"""
+Logging configuration module for the water quality dashboard.
+
+This module sets up and configures logging for the dashboard application,
+including log formatting, log levels, and filtering for different components.
+"""
+
 logger = logging.getLogger("dashboard")
 
 
 def init_logging() -> None:
-    "Configures the logger."
+    """
+    Configure the logging system for the dashboard application.
+    
+    This function sets up logging with appropriate handlers, formatters,
+    and log levels based on the application's configuration. It disables
+    existing loggers to ensure consistent logging behavior.
+    """
 
     current_loggers = logging.Logger.manager.loggerDict.keys()  # type: ignore
 
@@ -70,6 +83,13 @@ def init_logging() -> None:
 
 
 class ColourFormatter(logging.Formatter):  # pragma: no cover
+    """
+    Custom logging formatter that adds color to log level names.
+    
+    This formatter applies color coding to log level names in the console
+    output to improve readability and visual distinction between different
+    log levels.
+    """
     level_name_colours = {
         logging.DEBUG: lambda level: click.style(str(level), fg="cyan"),
         logging.INFO: lambda level: click.style(str(level), fg="green"),
@@ -87,6 +107,20 @@ class ColourFormatter(logging.Formatter):  # pragma: no cover
         style: Literal["%", "{", "$"] = "%",
         use_colours: Optional[bool] = None,
     ) -> None:
+        """
+        Initialize the ColourFormatter.
+        
+        Parameters
+        ----------
+        fmt : Optional[str], default=None
+            Format string for log messages
+        datefmt : Optional[str], default=None
+            Format string for dates
+        style : Literal["%", "{", "$"], default="%"
+            Style of the format string
+        use_colours : Optional[bool], default=None
+            Whether to use colors. If None, colors are used if stdout is a TTY
+        """
         if use_colours in (True, False):
             self.use_colours = use_colours  # pragma: no cover
         else:
@@ -96,6 +130,21 @@ class ColourFormatter(logging.Formatter):  # pragma: no cover
     def colour_level_name(
         self: "ColourFormatter", level_name: str, level_no: int
     ) -> str:
+        """
+        Apply color to a log level name based on its severity.
+        
+        Parameters
+        ----------
+        level_name : str
+            Name of the log level to color
+        level_no : int
+            Numeric value of the log level
+            
+        Returns
+        -------
+        str
+            Colored log level name
+        """
         fct = self.level_name_colours.get(
             level_no,
             lambda level_name: str(  # pylint: disable=unnecessary-lambda
@@ -107,6 +156,19 @@ class ColourFormatter(logging.Formatter):  # pragma: no cover
     def formatMessage(
         self: "ColourFormatter", record: logging.LogRecord
     ) -> str:
+        """
+        Format a log record with colored level name if colors are enabled.
+        
+        Parameters
+        ----------
+        record : logging.LogRecord
+            Log record to format
+            
+        Returns
+        -------
+        str
+            Formatted log message
+        """
         if self.use_colours:
             record.levelname = self.colour_level_name(
                 record.levelname, record.levelno
@@ -115,10 +177,42 @@ class ColourFormatter(logging.Formatter):  # pragma: no cover
 
 
 class RouteFilter(logging.Filter):
+    """
+    Filter for removing common route access logs.
+    
+    This filter prevents logging of successful (200) GET requests to common routes
+    like the homepage, static files, and ping endpoint to reduce log noise.
+    """
     def __init__(self: "RouteFilter", *args: str, **kwargs: str) -> None:
+        """
+        Initialize the RouteFilter.
+        
+        Parameters
+        ----------
+        *args : str
+            Positional arguments passed to the parent class
+        **kwargs : str
+            Keyword arguments passed to the parent class
+        """
         super().__init__(*args, **kwargs)
 
     def filter(self: "RouteFilter", record: logging.LogRecord) -> bool:
+        """
+        Filter log records based on common routes.
+        
+        This method filters out successful (200) GET requests to common routes
+        to reduce log verbosity.
+        
+        Parameters
+        ----------
+        record : logging.LogRecord
+            Log record to filter
+            
+        Returns
+        -------
+        bool
+            True if the record should be logged, False if it should be filtered out
+        """
         routes = [
             "/ping",
             "/",

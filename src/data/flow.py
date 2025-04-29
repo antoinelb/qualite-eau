@@ -20,6 +20,25 @@ def read_flow_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Read river flow data from source or cache.
+    
+    Parameters
+    ----------
+    quality_data : pl.DataFrame
+        Water quality data used to determine which river segments to load
+    data_dir : Path
+        Directory to store the data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        River flow data DataFrame
+    """
     data_dir = data_dir / "flow"
     data_dir.mkdir(exist_ok=True)
 
@@ -52,6 +71,25 @@ def _read_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Read and process river flow data from source files.
+    
+    Parameters
+    ----------
+    quality_data : pl.DataFrame
+        Water quality data used to determine which river segments to load
+    data_dir : Path
+        Directory to store the data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        Processed river flow data
+    """
     segments = _read_river_segments(
         data_dir, echo=echo, echo_indent=echo_indent
     )
@@ -66,6 +104,23 @@ def _read_data(
 def _read_river_segments(
     data_dir: Path, *, echo: bool = True, echo_indent: int = 0
 ) -> pl.DataFrame:
+    """
+    Download and read river segment geographic data.
+    
+    Parameters
+    ----------
+    data_dir : Path
+        Directory to store the data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame containing river segment information with geometry
+    """
     url = "https://www.donneesquebec.ca/recherche/dataset/8bc217ff-d25d-4f55-a9a7-ada3df4b29a7/resource/f3264c11-1fc3-4748-a46b-ecbe61a19681/download/atlashydroclimatique_2022.zip"
 
     data_dir.mkdir(exist_ok=True)
@@ -97,6 +152,23 @@ def _read_river_segments(
 def _determine_needed_segment_ids(
     quality_data: pl.DataFrame, segments: pl.DataFrame, *, data_dir: Path
 ) -> pl.DataFrame:
+    """
+    Determine which river segments are closest to water quality stations.
+    
+    Parameters
+    ----------
+    quality_data : pl.DataFrame
+        Water quality data with station locations
+    segments : pl.DataFrame
+        River segment data with geometry
+    data_dir : Path
+        Directory to store the filtered segments data
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame containing river segments closest to each water quality station
+    """
     path = data_dir / "filtered_segments.ipc"
     if path.exists():
         return pl.read_ipc(path)
@@ -144,6 +216,25 @@ def _read_segments_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Read flow data for each river segment from online sources.
+    
+    Parameters
+    ----------
+    segments : pl.DataFrame
+        DataFrame containing river segment IDs to load data for
+    data_dir : Path
+        Directory to store the segments data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        Combined flow data for all segments
+    """
     path = data_dir / "segments_data.ipc"
     if path.exists():
         return pl.read_ipc(path)
@@ -168,6 +259,19 @@ def _read_segments_data(
 
 
 def _read_segment_data(segment: str) -> pl.DataFrame:
+    """
+    Read flow data for a single river segment from online source.
+    
+    Parameters
+    ----------
+    segment : str
+        River segment ID
+        
+    Returns
+    -------
+    pl.DataFrame
+        Flow data for the segment, or empty DataFrame if not available
+    """
     try:
         return pl.read_csv(
             f"https://www.cehq.gouv.qc.ca/atlas-hydroclimatique/portrait/troncons/{segment}.csv",

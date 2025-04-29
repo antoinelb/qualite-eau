@@ -50,7 +50,6 @@ def read_config(path: Path | str) -> Config:
     Config
         Config object
     """
-
     if isinstance(path, str):
         path = Path(path)
     yaml = ruamel.yaml.YAML()

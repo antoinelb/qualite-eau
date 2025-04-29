@@ -1,6 +1,14 @@
 import plotly.graph_objects as go
 import plotly.io
 
+"""
+Utility module for plotting and visualization.
+
+This module provides functions and variables for consistent plotting
+across the project, including a custom dark theme template, color schemes,
+and helper functions for working with colors.
+"""
+
 #########
 # types #
 #########
@@ -53,6 +61,11 @@ template = {
 
 
 def init_plotting() -> None:  # pragma: no cover
+    """
+    Initialize the plotting environment with a custom template.
+    
+    Sets the default plotly template to a custom dark theme defined in the template variable.
+    """
     plotly.io.templates["custom"] = go.layout.Template(template)
     plotly.io.templates.default = "custom"
 
@@ -60,6 +73,21 @@ def init_plotting() -> None:  # pragma: no cover
 def convert_colour(
     colour: str, *, opacity: float = 1
 ) -> str:  # pragma: no cover
+    """
+    Convert a hex color to an rgba color string with specified opacity.
+    
+    Parameters
+    ----------
+    colour : str
+        Hex color string (e.g., "#fd7f6f")
+    opacity : float, default 1
+        Opacity value between 0 and 1
+        
+    Returns
+    -------
+    str
+        RGBA color string (e.g., "rgba(253,127,111,1)")
+    """
     colour = colour.lstrip("#")
     return (
         "rgba("

@@ -17,8 +17,23 @@ from .evaluation import (
     evaluate,
 )
 
+"""
+Main analysis module for water quality prediction models.
+
+This module provides functionality for analyzing model performance,
+evaluating predictions against ground truth, computing feature importance,
+and reading/aggregating evaluation results across experiments.
+"""
+
 
 class Config(pydantic.BaseModel):
+    """
+    Configuration for model analysis.
+    
+    This class defines parameters for model evaluation, including which metrics
+    to compute, how to split the data for evaluation, and settings for
+    SHAP-based feature importance calculations.
+    """
     hash: str = ""
     seed: int = 0
     metrics: list[METRIC] = ["rmse"]
@@ -36,6 +51,19 @@ class Config(pydantic.BaseModel):
 
 
 def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
+    """
+    Add comments to the configuration for better readability when saved to YAML.
+    
+    Parameters
+    ----------
+    config : Config
+        Configuration object to add comments to
+        
+    Returns
+    -------
+    ruamel.yaml.CommentedMap
+        Configuration with added comments
+    """
     config_ = ruamel.yaml.CommentedMap(config.model_dump())
     config_.yaml_add_eol_comment(
         "hash of the config (automatically modified)", "hash"
@@ -76,6 +104,37 @@ def analyse_model(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Analyze the model performance and optionally compute feature importance.
+    
+    Parameters
+    ----------
+    config : Config
+        Analysis configuration
+    model : Model
+        Trained model to analyze
+    preprocess : Preprocess
+        Preprocessing object
+    train_data : pl.DataFrame
+        Training data
+    test_data : pl.DataFrame
+        Test data
+    data_dir : Path
+        Directory to save analysis results
+    run_explainability : bool, default=False
+        Whether to run SHAP explainability
+    skip_cache : bool, default=False
+        Whether to skip using cached results
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        Evaluation results
+    """
     load_print(
         "Running analysis pipeline...", echo=echo, indent=echo_indent, end="\n"
     )
@@ -127,6 +186,19 @@ def analyse_model(
 def read_all_evaluations(
     data_dir: Path,
 ) -> list[tuple[dict[str, Any], pl.DataFrame, dict[str, pl.DataFrame]]]:
+    """
+    Read evaluation results from all experiments.
+    
+    Parameters
+    ----------
+    data_dir : Path
+        Root directory containing experiment results
+        
+    Returns
+    -------
+    list[tuple[dict[str, Any], pl.DataFrame, dict[str, pl.DataFrame]]]
+        List of tuples containing (config, evaluation results, results by group)
+    """
     data_dir = data_dir / "experiments"
     experiments = [_read_evaluation(path) for path in data_dir.glob("*/*")]
     return experiments
@@ -135,6 +207,20 @@ def read_all_evaluations(
 def read_all_feature_importance(
     data_dir: Path,
 ) -> list[tuple[dict[str, Any], pl.DataFrame]]:
+    """
+    Read feature importance results from all experiments.
+    
+    Parameters
+    ----------
+    data_dir : Path
+        Root directory containing experiment results
+        
+    Returns
+    -------
+    list[tuple[dict[str, Any], pl.DataFrame]]
+        List of tuples containing (config, feature importance)
+        for experiments where feature importance was computed
+    """
     data_dir = data_dir / "experiments"
     importance = [
         _read_feature_importance(path) for path in data_dir.glob("*/*")
@@ -154,6 +240,19 @@ def read_all_feature_importance(
 def _read_evaluation(
     path: Path,
 ) -> tuple[dict[str, Any], pl.DataFrame, dict[str, pl.DataFrame]]:
+    """
+    Read evaluation results from a specific experiment directory.
+    
+    Parameters
+    ----------
+    path : Path
+        Path to the experiment directory
+        
+    Returns
+    -------
+    tuple[dict[str, Any], pl.DataFrame, dict[str, pl.DataFrame]]
+        Tuple containing (config, evaluation results, results by group)
+    """
     yaml = ruamel.yaml.YAML()
     config = yaml.load(path / "config.yml")
     config["name"] = path.stem
@@ -172,6 +271,20 @@ def _read_evaluation(
 def _read_feature_importance(
     path: Path,
 ) -> tuple[dict[str, Any], pl.DataFrame | None]:
+    """
+    Read feature importance results from a specific experiment directory.
+    
+    Parameters
+    ----------
+    path : Path
+        Path to the experiment directory
+        
+    Returns
+    -------
+    tuple[dict[str, Any], pl.DataFrame | None]
+        Tuple containing (config, feature importance) or (config, None) if
+        feature importance was not computed for this experiment
+    """
     yaml = ruamel.yaml.YAML()
     config = yaml.load(path / "config.yml")
     config["name"] = path.stem

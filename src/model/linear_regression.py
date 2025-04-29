@@ -12,23 +12,67 @@ from src import utils
 from .model import Config as BaseConfig
 from .model import Model as BaseModel
 
+"""
+Linear Regression model implementation for water quality prediction.
+
+This module provides a linear regression model implementation that can be used
+to predict water quality parameters based on various input features.
+"""
+
 #########
 # types #
 #########
 
 
 class Config(BaseConfig):
+    """
+    Configuration for the Linear Regression model.
+    
+    This class extends the base model configuration with linear regression specific settings.
+    """
     _set_type = utils.validators.set_field("type", Path(__file__).stem)
 
 
 class Model(BaseModel):
+    """
+    Linear Regression model implementation.
+    
+    This class implements the Model interface using scikit-learn's LinearRegression
+    for water quality parameter prediction.
+    """
     def __init__(self, config: Config) -> None:
+        """
+        Initialize the Linear Regression model with configuration.
+        
+        Parameters
+        ----------
+        config : Config
+            Configuration for the linear regression model
+        """
         self._config = config
         self._models: dict[str, LinearRegression] = {}
         self._feature_names: list[str] = []
         self._label_names: list[str] = []
 
     def train(self, inputs: pl.DataFrame, labels: pl.DataFrame) -> Self:
+        """
+        Train the linear regression model on the given inputs and labels.
+        
+        Creates a separate linear regression model for each label column,
+        using all other columns as features.
+        
+        Parameters
+        ----------
+        inputs : pl.DataFrame
+            Input features for training
+        labels : pl.DataFrame
+            Target labels for training
+            
+        Returns
+        -------
+        Self
+            The trained model
+        """
         inputs = inputs.drop("station_id", "date", strict=False)
         self._feature_names = inputs.columns
         self._label_names = labels.columns
@@ -48,6 +92,23 @@ class Model(BaseModel):
         as_dataframe: bool = False,
         label: str | None = None,
     ) -> np.ndarray | pl.DataFrame:
+        """
+        Make predictions using the trained model.
+        
+        Parameters
+        ----------
+        inputs : pl.DataFrame | np.ndarray
+            Input features for prediction
+        as_dataframe : bool, default=False
+            Whether to return predictions as a DataFrame
+        label : str | None, default=None
+            If provided, predict only the specified label
+            
+        Returns
+        -------
+        np.ndarray | pl.DataFrame
+            Predictions, as array or DataFrame depending on as_dataframe
+        """
         if isinstance(inputs, np.ndarray):
             inputs = pl.DataFrame(inputs, schema=self._feature_names)
         inputs = inputs.drop("station_id", "date", strict=False)
@@ -71,6 +132,16 @@ class Model(BaseModel):
             return predictions
 
     def save(self, data_dir: Path, prev_hash: str) -> None:
+        """
+        Save the trained model to disk.
+        
+        Parameters
+        ----------
+        data_dir : Path
+            Directory to save the model in
+        prev_hash : str
+            Hash from previous pipeline steps to include in the path
+        """
         data_dir = (
             data_dir / "linear_regression" / f"{prev_hash}_{self._config.hash}"
         )
@@ -84,6 +155,21 @@ class Model(BaseModel):
             joblib.dump(model, data_dir / f"model_{label}.joblib")
 
     def read(self, data_dir: Path, prev_hash: str) -> Self:
+        """
+        Read the model from disk.
+        
+        Parameters
+        ----------
+        data_dir : Path
+            Directory to read the model from
+        prev_hash : str
+            Hash from previous pipeline steps to include in the path
+            
+        Returns
+        -------
+        Self
+            The loaded model
+        """
         data_dir = (
             data_dir / "linear_regression" / f"{prev_hash}_{self._config.hash}"
         )
@@ -99,6 +185,14 @@ class Model(BaseModel):
         return self
 
     def get_feature_importance(self) -> pl.DataFrame:
+        """
+        Get feature importance based on model coefficients.
+        
+        Returns
+        -------
+        pl.DataFrame
+            DataFrame containing feature names, importance values, and corresponding labels
+        """
         return pl.concat(
             [
                 pl.DataFrame(
@@ -119,5 +213,18 @@ class Model(BaseModel):
 
 
 def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
+    """
+    Add comments to the configuration for better readability when saved to YAML.
+    
+    Parameters
+    ----------
+    config : Config
+        Configuration object to add comments to
+        
+    Returns
+    -------
+    ruamel.yaml.CommentedMap
+        Configuration with added comments
+    """
     config_ = ruamel.yaml.CommentedMap(config.model_dump())
     return config_

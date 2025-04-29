@@ -8,12 +8,30 @@ from src.experiment import read_config
 from . import api, config
 from .logging import init_logging, logger
 
+"""
+Main application module for the water quality dashboard.
+
+This module provides functions for creating and running the dashboard web application,
+including server configuration and route setup.
+"""
+
 ############
 # external #
 ############
 
 
 def create_app() -> Starlette:
+    """
+    Create and configure the Starlette application instance.
+    
+    This function initializes logging, loads the default configuration,
+    and creates a Starlette application with the appropriate routes.
+    
+    Returns
+    -------
+    Starlette
+        Configured Starlette application instance
+    """
     init_logging()
 
     config_ = read_config(config.DEFAULT_CONFIG)
@@ -31,6 +49,13 @@ def create_app() -> Starlette:
 
 
 def run_server() -> None:
+    """
+    Run the dashboard server.
+    
+    This function starts the Uvicorn server with the configured settings
+    for host, port, and reload behavior. It also initializes logging and
+    sets the appropriate log level based on debug mode.
+    """
     init_logging()
 
     logger.info(

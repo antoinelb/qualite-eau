@@ -4,7 +4,15 @@ import polars as pl
 # types #
 #########
 
+"""
+Utility module for data type operations.
+
+This module provides type definitions and utilities for handling data types
+in the water quality analysis package.
+"""
+
 NumericType = [
+    # List of polars numeric data types for type filtering
     pl.Decimal,
     pl.Float32,
     pl.Float64,

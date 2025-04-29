@@ -13,12 +13,26 @@ from . import quality as quality_
 from . import split as split_
 from . import weather as weather_
 
+"""
+Main data management module for water quality analysis.
+
+This module orchestrates the complete data pipeline, including reading quality,
+flow, and weather data, joining different data sources, and splitting the data
+into training and test sets based on configuration parameters.
+"""
+
 #########
 # types #
 #########
 
 
 class Config(pydantic.BaseModel):
+    """
+    Configuration for the data pipeline.
+    
+    This class contains nested configurations for weather data processing,
+    data joining, and data splitting, as well as a hash for caching.
+    """
     weather: weather_.Config = weather_.Config()
     join: join_.Config = join_.Config()
     split: split_.Config = split_.Config()
@@ -33,6 +47,19 @@ class Config(pydantic.BaseModel):
 
 
 def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
+    """
+    Add comments to the configuration for better readability when saved to YAML.
+    
+    Parameters
+    ----------
+    config : Config
+        Configuration object to add comments to
+        
+    Returns
+    -------
+    ruamel.yaml.CommentedMap
+        Configuration with added comments
+    """
     config_ = ruamel.yaml.CommentedMap(config.model_dump())
     config_.yaml_add_eol_comment(
         "hash of the config (automatically modified)", "hash"
@@ -51,6 +78,30 @@ def read_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Read and process data based on configuration.
+    
+    This function handles the complete data pipeline, including reading raw data,
+    joining different data sources, and splitting the data into train and test sets.
+    
+    Parameters
+    ----------
+    config : Config
+        Data configuration
+    data_dir : Path
+        Root directory for data
+    skip_cache : bool, default=False
+        Whether to skip using cached data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        Processed DataFrame ready for model training and evaluation
+    """
     data_dir = data_dir / "data"
     data_dir.mkdir(exist_ok=True)
 
@@ -117,6 +168,27 @@ def _read_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    """
+    Read raw data from different sources.
+    
+    Parameters
+    ----------
+    config : Config
+        Data configuration
+    data_dir : Path
+        Root directory for data
+    skip_cache : bool, default=False
+        Whether to skip using cached data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]
+        Tuple containing (quality_data, flow_data, weather_data)
+    """
     quality_data = quality_.read_quality_data(
         data_dir=data_dir, echo=echo, echo_indent=echo_indent
     )

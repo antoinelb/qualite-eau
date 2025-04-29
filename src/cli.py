@@ -17,6 +17,11 @@ print("\r\033[1m\033[92m[+]\033[0m Imported modules.".ljust(80))
 
 
 def run_cli() -> None:
+    """
+    Main entry point for the CLI application.
+    
+    This function initializes the CLI and runs it.
+    """
     cli = _init_cli()
     cli()
 
@@ -27,6 +32,14 @@ def run_cli() -> None:
 
 
 def _init_cli() -> typer.Typer:
+    """
+    Initialize the CLI application with commands.
+    
+    Returns
+    -------
+    typer.Typer
+        Configured Typer CLI object with registered commands
+    """
     cli = typer.Typer(
         context_settings={"help_option_names": ["-h", "--help"]},
         pretty_exceptions_enable=False,
@@ -88,6 +101,22 @@ def _run(
 
 
 def _expand_paths(paths: list[str]) -> list[Path]:
+    """
+    Expand a list of path patterns into a list of actual file paths.
+    
+    This function handles glob patterns and returns a sorted list of unique paths.
+    Non-directory paths are included directly, and directories are searched for *.yml files.
+    
+    Parameters
+    ----------
+    paths : list[str]
+        List of path patterns to expand
+    
+    Returns
+    -------
+    list[Path]
+        Sorted list of unique paths matching the patterns
+    """
     paths_ = list(
         set(map(Path, itertools.chain(*(glob.glob(path) for path in paths))))
         | {Path(path) for path in paths if "*" not in path}

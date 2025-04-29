@@ -1,3 +1,10 @@
+"""
+Model module for the water quality prediction project.
+
+This module provides the interfaces and implementations for various predictive models
+used in water quality prediction, including configuration, model creation, and evaluation.
+"""
+
 __all__ = [
     "Config",
     "Model",

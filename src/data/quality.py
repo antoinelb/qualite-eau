@@ -21,6 +21,23 @@ def read_quality_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Read water quality data from source or cache.
+    
+    Parameters
+    ----------
+    data_dir : Path
+        Directory to store the data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        Water quality data DataFrame
+    """
     data_dir = data_dir / "quality"
     data_dir.mkdir(exist_ok=True)
 
@@ -53,6 +70,23 @@ def _read_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Read and process water quality data from source files.
+    
+    Parameters
+    ----------
+    data_dir : Path
+        Directory to store the data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        Processed water quality data
+    """
     stationary_data = _read_stationary_data(
         data_dir=data_dir, echo=echo, echo_indent=echo_indent
     )
@@ -76,6 +110,25 @@ def _read_stationary_data(
     echo: bool = True,
     echo_indent: int = 0,
 ) -> pl.DataFrame:
+    """
+    Read stationary data about sampling stations.
+    
+    Downloads and processes station metadata information.
+    
+    Parameters
+    ----------
+    data_dir : Path
+        Directory to store the data
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame containing station metadata
+    """
     url = "https://www.donneesquebec.ca/recherche/dataset/bf2ca474-b331-4d35-ad09-351ca8f89b27/resource/7e0dfa92-7480-425a-8dab-5eb52a4d9b94/download/physicochimie_bacteriologie_csv.zip"
 
     data_dir.mkdir(exist_ok=True)
@@ -155,6 +208,23 @@ def _download_temporal_data_files(
 def _read_temporal_data_files(
     *, data_dir: Path, echo: bool = True, echo_indent: int = 0
 ) -> pl.DataFrame:
+    """
+    Read temporal water quality data from Excel files.
+    
+    Parameters
+    ----------
+    data_dir : Path
+        Directory containing the temporal data files
+    echo : bool, default=True
+        Whether to print progress messages
+    echo_indent : int, default=0
+        Indentation level for progress messages
+        
+    Returns
+    -------
+    pl.DataFrame
+        Combined temporal water quality data
+    """
     path = data_dir / "temporal_data.ipc"
     if path.exists():
         data = pl.read_ipc(path)
@@ -178,6 +248,19 @@ def _read_temporal_data_files(
 
 
 def _read_temporal_data(path: Path) -> pl.DataFrame:
+    """
+    Read temporal water quality data from a single Excel file.
+    
+    Parameters
+    ----------
+    path : Path
+        Path to the Excel file
+        
+    Returns
+    -------
+    pl.DataFrame
+        Temporal water quality data from the file
+    """
     *name_, years = path.stem.split("_")
     name = " ".join(name_)
     year_start = int(years.split("-")[0])
@@ -237,6 +320,19 @@ def _join_data(
 
 
 def _select_columns(data: pl.DataFrame) -> pl.DataFrame:
+    """
+    Select and rename relevant columns from the water quality data.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        Raw water quality data
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with selected and renamed columns
+    """
     return data.select(
         pl.col("no_station").alias("station_id"),
         "lat",
@@ -264,6 +360,19 @@ def _select_columns(data: pl.DataFrame) -> pl.DataFrame:
 
 
 def _clean_data(data: pl.DataFrame) -> pl.DataFrame:
+    """
+    Clean water quality data by aggregating multiple measurements per station/date.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        Water quality data with potentially multiple measurements
+        
+    Returns
+    -------
+    pl.DataFrame
+        Cleaned data with one row per station/date
+    """
     return data.group_by("station_id", "date").agg(
         pl.col(NumericType).mean(), pl.col(pl.String).first()
     )

@@ -39,6 +39,12 @@ class Config(pydantic.BaseModel):
 
 
 class Preprocess:
+    """
+    Preprocessing pipeline for water quality data.
+    
+    This class handles preprocessing operations including column selection, null value handling,
+    date conversion, normalization, and extreme value replacement.
+    """
     def __init__(
         self,
         config: Config,
@@ -47,6 +53,20 @@ class Preprocess:
         data_dir: Path,
         prev_hash: str,
     ) -> None:
+        """
+        Initialize the preprocessing pipeline with configuration parameters.
+        
+        Parameters
+        ----------
+        config : Config
+            Configuration object containing preprocessing parameters
+        data : pl.DataFrame
+            Input data to calculate normalization parameters from
+        data_dir : Path
+            Directory to save preprocessed data
+        prev_hash : str
+            Hash of previous processing step for cache identification
+        """
         self._hash = f"{prev_hash}_{config.hash}"
         self._data_dir = data_dir / "preprocess" / self._hash
         self._data_dir.mkdir(exist_ok=True, parents=True)
@@ -71,6 +91,25 @@ class Preprocess:
         cache_name: str = "",
         skip_cache: bool = False,
     ) -> tuple[pl.DataFrame, pl.DataFrame]:
+        """
+        Apply preprocessing pipeline to input data.
+        
+        Parameters
+        ----------
+        data : pl.DataFrame
+            Data to preprocess
+        is_test : bool
+            Whether this is test data (affects extreme value replacement)
+        cache_name : str, default ""
+            Name to use for caching results
+        skip_cache : bool, default False
+            Whether to skip using/writing cache
+            
+        Returns
+        -------
+        tuple[pl.DataFrame, pl.DataFrame]
+            Tuple of (preprocessed inputs, labels)
+        """
         if cache_name:
             path = self._data_dir / f"{cache_name}.ipc"
         else:
@@ -116,6 +155,19 @@ class Preprocess:
         return self._hash
 
     def reverse(self, data: pl.DataFrame) -> pl.DataFrame:
+        """
+        Reverse preprocessing operations on data.
+        
+        Parameters
+        ----------
+        data : pl.DataFrame
+            Normalized data to be reversed
+            
+        Returns
+        -------
+        pl.DataFrame
+            Data with normalization reversed
+        """
         data = data.drop("jour_cos", "jour_sin", strict=False)
         data = _reverse_normalise(data, params=self._normalise_params).select(
             data.columns
@@ -166,6 +218,21 @@ def add_comments(config: Config) -> ruamel.yaml.CommentedMap:
 
 
 def _select_columns(data: pl.DataFrame, max_null: float) -> pl.DataFrame:
+    """
+    Select columns with fewer than max_null proportion of null values.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        Data to filter columns from
+    max_null : float
+        Maximum proportion of null values allowed in a column
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with only columns meeting the null value threshold
+    """
     to_keep = (
         data.select(pl.all().is_null().mean())
         .transpose(include_header=True, column_names=["p_null"])
@@ -175,6 +242,27 @@ def _select_columns(data: pl.DataFrame, max_null: float) -> pl.DataFrame:
 
 
 def _fill_null(data: pl.DataFrame, *, null_strategy: str) -> pl.DataFrame:
+    """
+    Fill null values in the data using the specified strategy.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        Data containing null values
+    null_strategy : str
+        Strategy for filling nulls. Options: "previous", "mean_n", "median_n"
+        where n is the window size for rolling operations
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with null values filled
+        
+    Raises
+    ------
+    ValueError
+        If null_strategy is not recognized
+    """
     if null_strategy == "previous":
         return data.fill_null(strategy="forward").drop_nulls()
     elif null_strategy.startswith("mean"):
@@ -204,6 +292,19 @@ def _fill_null(data: pl.DataFrame, *, null_strategy: str) -> pl.DataFrame:
 
 
 def _convert_date(data: pl.DataFrame) -> pl.DataFrame:
+    """
+    Convert dates to cyclic features (sine and cosine components).
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        Data containing date column
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with added jour_cos and jour_sin columns
+    """
     return (
         data.with_columns(
             (
@@ -230,6 +331,21 @@ def _get_normalise_params(
     *,
     by: Literal["month", "station", "station_month"] | None,
 ) -> pl.DataFrame:
+    """
+    Calculate normalization parameters (mean and standard deviation) from data.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        Data to calculate normalization parameters from
+    by : {"month", "station", "station_month"} or None
+        Grouping to use for normalization parameters calculation
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame containing normalization parameters
+    """
     exclude_cols = ["station_id", "date", "jour_cos", "jour_sin"]
     global_agg = data.select(
         pl.exclude(exclude_cols)
@@ -265,6 +381,21 @@ def _get_normalise_params(
 
 
 def _normalise(data: pl.DataFrame, *, params: pl.DataFrame) -> pl.DataFrame:
+    """
+    Normalize data using the provided parameters.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        DataFrame to normalize
+    params : pl.DataFrame
+        Normalization parameters (means and standard deviations)
+        
+    Returns
+    -------
+    pl.DataFrame
+        Normalized DataFrame
+    """
     by = list(
         {
             col
@@ -319,6 +450,25 @@ def _normalise(data: pl.DataFrame, *, params: pl.DataFrame) -> pl.DataFrame:
 def _replace_extreme_values(
     data: pl.DataFrame, *, max_: float | None, labels: list[str], is_test: bool
 ) -> pl.DataFrame:
+    """
+    Replace extreme values in the data that are beyond a certain threshold.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        DataFrame to process
+    max_ : float | None
+        Maximum number of standard deviations from the median. If None, no replacement is done
+    labels : list[str]
+        List of column names that are labels
+    is_test : bool
+        Whether this is test data (if True, labels aren't clipped)
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with extreme values clipped
+    """
     if max_ is None:
         return data
     else:
@@ -349,6 +499,21 @@ def _replace_extreme_values(
 def _reverse_normalise(
     data: pl.DataFrame, *, params: pl.DataFrame
 ) -> pl.DataFrame:
+    """
+    Reverse the normalization process applied to the data.
+    
+    Parameters
+    ----------
+    data : pl.DataFrame
+        Normalized DataFrame to reverse
+    params : pl.DataFrame
+        Normalization parameters used in the original normalization
+        
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with normalization reversed
+    """
     by = list(
         {
             col
