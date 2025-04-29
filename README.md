@@ -141,3 +141,4 @@ Les résultats finaux de la preuve de concept sont disponibles dans le notebook 
 - Ajouter plus de moments passés comme variables pour vérifier si l'hypothèse de Markov est valide ou pas (si la dernière observation contient toute l'information nécessaire du passé)
 - Tester des modèles interprétables de réseaux de neurones comme des modèles à une seule couche cachée, un Neural Additive Model ou un Neural Basis Model
 - Explorer d'autres méthodes de pré-traitement et combinaisons des variables spécifiques au domaine
+- Mesurer les performances pour différents quantiles de prévisions. Par exemple, quelle est la performance pour les 10% des observations les plus grandes.
