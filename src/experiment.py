@@ -37,6 +37,20 @@ class Config(pydantic.BaseModel):
 
 
 def read_config(path: Path | str) -> Config:
+    """
+    Reads the config in `path`, converting it and validating it to a Config object.
+
+    Parameters
+    ----------
+    path : Path | str
+        Path with the config written in yaml
+
+    Returns
+    -------
+    Config
+        Config object
+    """
+
     if isinstance(path, str):
         path = Path(path)
     yaml = ruamel.yaml.YAML()
@@ -65,6 +79,31 @@ def run_experiment(
     model_.Model,
     pl.DataFrame,
 ]:
+    """
+    Runs all steps of the experiment parametrized by `config`.
+
+    Parameters
+    ----------
+    config : Config
+        Config object containing all parameters of the experiment
+    data_dir : Path
+        Directory where to save the data, models and results
+    run_explainability : bool (default : False)
+        If shap global explainability should be run
+    echo : bool (default : True)
+        If messages should be printed to the terminal
+
+    Returns
+    -------
+    tuple[pl.DataFrame, pl.DataFrame]
+        Train and test data
+    Preprocess
+        Object to perform preprocessing or reverse it
+    Model
+        Model used to predict wanted labels
+    pl.DataFrame
+        Results
+    """
     if echo:
         print(
             f"\033[1m\033[95m[-] Running experiment {config.name}\033[0m".ljust(
