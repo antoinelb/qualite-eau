@@ -45,7 +45,7 @@ preprocess:
   null_strategy: previous # strategy to input remaining null values (previous to use previous non null value, mean_`n` to use the mean of the previous n values, median_`n` to use the median of the previous n values)
   normalise_by: # feature on which to normalise (null, month, station, station_month)
   use_current_features: false # if the features at the same timestep as the label should be used to predict it
-  max_extreme_value: 3.0
+  max_extreme_value: 3.0 # maximum number of standard deviations from the median
   hash: 9c4617b5  # hash of the config (automatically modified)
 model:
   type: linear_regression  # type of model (mean, last, xgboost, linear_regression)
